@@ -1,5 +1,7 @@
 /* RYS CRM: a small Monday-style board on Supabase. */
 (function () {
+  // version stamped by scripts/release.sh; when a newer one is published the app reloads itself
+  const APP_V = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; } })();
   'use strict';
   const C = window.RYS_CONFIG;
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true } });
@@ -1216,6 +1218,23 @@
     c.appendChild(row);
     return c;
   }
+
+  /* ---------- new version ---------- */
+  async function checkVersion() {
+    if (!APP_V) return;
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
+      if (!v || v === APP_V) return;
+      if (document.querySelector('.panel, .pop, .pushask, textarea:focus, input:focus')) return; // don't interrupt; next check will do it
+      let done = ''; try { done = sessionStorage.getItem('rys_reloaded') || ''; } catch (e) {}
+      if (done === v) return;
+      try { sessionStorage.setItem('rys_reloaded', v); } catch (e) {}
+      location.replace(location.pathname + '?v=' + v);
+    } catch (e) {}
+  }
+  setInterval(checkVersion, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  setTimeout(checkVersion, 3000);
 
   /* ---------- phone notifications ---------- */
   const VAPID = 'BPC7YakFwpfbfUOynOSm0IdvXfumHdFa1eUMsx11nzIwPAruux5bacUI_sRYbSRTe1MpqjFi5MPkXsNTQyp1-_Q';
