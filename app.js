@@ -9,7 +9,7 @@
     user: null, me: null,
     groups: [], subGroups: [], columns: [], subColumns: [], people: {}, members: [],
     items: [], subitems: [], updCounts: {},
-    view: 'table', search: '', groupFilter: null, collapsed: {},
+    sel: new Set(), view: 'table', search: '', groupFilter: null, collapsed: {},
     openItem: null, panelTab: 'updates',
     sort: null, filters: {}, updText: {}, lastAct: {}, mentions: [], mentionDone: new Set(), staleDays: 7
   };
@@ -414,13 +414,48 @@
     opts = opts || {};
     const row = h(`<div class="row" style="grid-template-columns:${tpl}"></div>`);
     const n = S.updCounts[it.id] || 0;
-    const name = h(`<div class="cell name"><button class="nm" title="${esc(it.name)}">${esc(it.name) || '<span style="color:#999">ללא שם</span>'}</button>${opts.noOpen ? '' : `<button class="open" aria-label="פתיחת ${esc(it.name)}, ${n} עדכונים">${icon.chat}${n || ''}</button>`}</div>`);
+    const name = h(`<div class="cell name">${opts.noOpen ? '' : `<input type="checkbox" class="sel" aria-label="בחירת ${esc(it.name)}" ${S.sel.has(it.id) ? 'checked' : ''}>`}<button class="nm" title="${esc(it.name)}">${esc(it.name) || '<span style="color:#999">ללא שם</span>'}</button>${opts.noOpen ? '' : `<button class="open" aria-label="פתיחת ${esc(it.name)}, ${n} עדכונים">${icon.chat}${n || ''}</button>`}</div>`);
     name.querySelector('.nm').addEventListener('click', () => opts.noOpen ? editText(name, it.name, (v) => saveItem(it, { name: v }).then(opts.onChange)) : openPanel(it));
     name.querySelector('.nm').addEventListener('dblclick', (e) => { e.preventDefault(); editText(name, it.name, (v) => saveItem(it, { name: v }).then(() => (opts.onChange || renderContent)())); });
-    if (!opts.noOpen) name.querySelector('.open').addEventListener('click', () => openPanel(it));
+    if (!opts.noOpen) {
+      name.querySelector('.open').addEventListener('click', () => openPanel(it));
+      name.querySelector('.sel').addEventListener('change', (e) => { if (e.target.checked) S.sel.add(it.id); else S.sel.delete(it.id); row.classList.toggle('picked', e.target.checked); bulkBar(); });
+      if (S.sel.has(it.id)) row.classList.add('picked');
+    }
     row.appendChild(name);
     cols.forEach((c) => row.appendChild(renderCell(it, c, opts.onChange || renderContent)));
     return row;
+  }
+
+  // actions for several selected customers at once, with one undo
+  function bulkBar() {
+    let bar = document.getElementById('bulk');
+    const items = S.items.filter((i) => S.sel.has(i.id));
+    if (!items.length) { S.sel.clear(); if (bar) bar.remove(); return; }
+    if (!bar) { bar = h('<div id="bulk" class="bulk" role="toolbar" aria-label="פעולות על הנבחרים"></div>'); document.body.appendChild(bar); }
+    bar.innerHTML = '';
+    bar.appendChild(h(`<b>${items.length} נבחרו</b>`));
+    const run = async (label, patchOf) => {
+      const befores = [];
+      for (const it of items) { const before = { vals: Object.assign({}, it.vals), group_id: it.group_id }; if (await saveItem(it, patchOf(it), true)) befores.push([it, before]); }
+      S.sel.clear(); bulkBar(); renderContent();
+      toast(`${label}: ${befores.length} לקוחות`, async () => { for (const [it, b] of befores) await saveItem(it, b, true); renderContent(); toast('השינוי בוטל'); });
+    };
+    const st = h('<button class="btn">שינוי שדה</button>');
+    st.addEventListener('click', (e) => {
+      const el = h('<div class="pop" role="dialog" aria-label="איזה שדה"></div>');
+      S.columns.filter((c) => c.type === 'status').forEach((c) => { const b = h(`<button class="opt">${esc(c.title)}</button>`); b.addEventListener('click', () => { closePop(); statusPicker(st, c, (idx) => run(c.title, (it) => { const vals = Object.assign({}, it.vals); if (idx == null) delete vals[c.id]; else vals[c.id] = { index: idx }; return { vals }; })); }); el.appendChild(b); });
+      openPop(e.currentTarget, el);
+    });
+    const mv = h('<button class="btn">העברה לקבוצה</button>');
+    mv.addEventListener('click', (e) => {
+      const el = h('<div class="pop" role="dialog" aria-label="העברה לקבוצה"></div>');
+      S.groups.forEach((g) => { const b = h(`<button class="opt"><span class="dot" style="width:12px;height:12px;border-radius:3px;background:${esc(g.color)}"></span>${esc(g.title)}</button>`); b.addEventListener('click', () => { closePop(); run(`הועברו ל"${g.title}"`, () => ({ group_id: g.id })); }); el.appendChild(b); });
+      openPop(e.currentTarget, el);
+    });
+    const clr = h('<button class="btn ghost">ביטול בחירה</button>');
+    clr.addEventListener('click', () => { S.sel.clear(); bulkBar(); renderContent(); });
+    [st, mv, clr].forEach((b) => bar.appendChild(b));
   }
 
   function renderCell(it, c, rerender) {
@@ -603,8 +638,9 @@
   }
 
   /* ---------- side panel ---------- */
-  function openPanel(it, tab) { S.openItem = it; S.panelTab = tab || 'updates'; renderPanel(); }
-  function closePanel() { S.openItem = null; const p = document.getElementById('panel'); if (p) p.remove(); const s = document.getElementById('scrim'); if (s) s.remove(); }
+  function openPanel(it, tab) { const was = !!S.openItem; S.openItem = it; S.panelTab = tab || 'updates'; renderPanel(); if (!was) try { history.pushState({ panel: 1 }, ''); } catch (e) {} }
+  window.addEventListener('popstate', () => { if (S.openItem) { S.openItem = null; const p = document.getElementById('panel'); if (p) p.remove(); const sc = document.getElementById('scrim'); if (sc) sc.remove(); } });
+  function closePanel() { if (S.openItem && history.state && history.state.panel) { history.back(); return; } S.openItem = null; const p = document.getElementById('panel'); if (p) p.remove(); const s = document.getElementById('scrim'); if (s) s.remove(); }
 
   function renderPanel() {
     const it = S.openItem; if (!it) return;
@@ -641,6 +677,10 @@
       psum.appendChild(b);
     });
     const ph = it.vals.phone_mkza5fxd;
+    const qa = h(`<div class="quick">${ph ? `<a class="qbtn wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener">${icon.wa}<span>וואטסאפ</span></a><a class="qbtn" href="${esc(telUrl(ph))}">${icon.phone}<span>חיוג</span></a>` : ''}<button class="qbtn" data-q="upd">${icon.chat}<span>עדכון</span></button><button class="qbtn" data-q="pay">₪<span>תשלומים</span></button></div>`);
+    qa.querySelector('[data-q=upd]').addEventListener('click', () => { S.panelTab = 'updates'; renderPanel(); const t = document.querySelector('.panel textarea'); if (t) t.focus(); });
+    qa.querySelector('[data-q=pay]').addEventListener('click', () => { S.panelTab = 'subs'; renderPanel(); });
+    head.insertBefore(qa, head.querySelector('.tabs'));
     if (ph) psum.appendChild(h(`<span class="phrow"><span class="ph" dir="ltr">${esc(fmtPhone(ph))}</span><a class="iconlink" href="${esc(telUrl(ph))}" aria-label="חיוג">${icon.phone}</a><a class="iconlink wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener" aria-label="וואטסאפ">${icon.wa}</a></span>`));
     head.querySelectorAll('[data-tab]').forEach((b) => { b.setAttribute('aria-selected', b.dataset.tab === S.panelTab); b.addEventListener('click', () => { S.panelTab = b.dataset.tab; renderPanel(); }); });
     p.appendChild(head);
