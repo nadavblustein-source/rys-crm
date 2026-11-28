@@ -336,3 +336,32 @@ button.logo{border:0;cursor:pointer;font-family:inherit}
 @media (min-width:761px){.pushask{align-items:center}}
 .paywarn{flex:none;background:var(--danger,#c4314b);color:#fff;border-radius:6px;font-size:11px;font-weight:700;padding:2px 5px;line-height:1.2}
 @media (max-width:760px){ .top .tabs{display:none} }
+/* mobile bottom bar: pinned, labelled, 4 items + "עוד" sheet */
+.navbtn .nl,.navbtn.more{display:none}
+@media (max-width:760px){
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:40;height:auto;justify-content:space-around;gap:0;padding:6px 4px max(6px,env(safe-area-inset-bottom))}
+  .nav .navbtn.rare{display:none}
+  .nav .navbtn.more{display:flex}
+  .nav .navbtn{flex:1;max-width:96px;width:auto;height:54px;flex-direction:column;gap:3px;border-radius:12px;color:#aeb2c8}
+  .nav .navbtn .nl{display:block;font-size:12px;line-height:1;font-weight:500}
+  .nav .navbtn[aria-current=true]{background:transparent;color:#fff}
+  .nav .navbtn[aria-current=true] svg{background:#3d4466;border-radius:999px;padding:3px 14px;box-sizing:content-box}
+  .nav .navbtn:hover{background:transparent}
+  .nav .navbtn .badge{top:0;left:auto;right:calc(50% - 22px)}
+  .main{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  .fab{bottom:calc(80px + env(safe-area-inset-bottom))}
+  #toast{bottom:calc(140px + env(safe-area-inset-bottom))}
+}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.18);padding:8px 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 8px}
+.sheet button{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 12px;border:0;background:transparent;border-radius:10px;font-size:17px;text-align:right}
+.sheet button:hover,.sheet button:focus-visible{background:var(--hover)}
+.sheet button svg{color:var(--muted);flex:none}
+.sheet button.danger{color:var(--danger)}
+.sheet button.danger svg{color:var(--danger)}
+.more-scrim{z-index:55}
+.okrow{display:flex;align-items:stretch;gap:6px}
+.okrow .urow{flex:1;min-width:0}
+.okrow>.btn{flex:none;align-self:center}
+.scrim{z-index:45}
+.panel{z-index:46}

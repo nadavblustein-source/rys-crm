@@ -4,7 +4,7 @@
   const APP_V = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; } })();
   'use strict';
   const C = window.RYS_CONFIG;
-  const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true } });
+  const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, lock: (name, timeout, fn) => fn() } });
   const $app = document.getElementById('app');
 
   const S = {
@@ -45,6 +45,7 @@
     wa: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.2-1.2-.2-.2-.4-.3z"/></svg>',
     phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
     chart: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+    more: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
     bell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
     sort: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>',
     filter: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>',
@@ -215,13 +216,14 @@
     const shell = h(`<div class="shell">
       <nav class="nav" aria-label="תפריט ראשי">
         <button class="logo" data-home aria-label="מסך הבית">RYS</button>
-        <button class="navbtn" data-view="urgent" aria-label="מה דחוף">${icon.bell}<span class="badge" data-badge hidden></span></button>
-        <button class="navbtn" data-view="table" aria-label="טבלה">${icon.board}</button>
-        <button class="navbtn" data-view="kanban" aria-label="קנבן">${icon.kanban}</button>
-        <button class="navbtn" data-view="profit" aria-label="רווח">${icon.chart}</button>
-        <button class="navbtn" data-view="log" aria-label="שינויים">${icon.history}</button>
-        <button class="navbtn bottom" data-view="admin" aria-label="ניהול והגדרות">${icon.gear}</button>
-        <button class="navbtn" data-act="logout" aria-label="התנתקות">${icon.logout}</button>
+        <button class="navbtn" data-view="urgent" aria-label="מה דחוף">${icon.bell}<span class="badge" data-badge hidden></span><span class="nl">מה דחוף</span></button>
+        <button class="navbtn" data-view="table" aria-label="לקוחות">${icon.board}<span class="nl">לקוחות</span></button>
+        <button class="navbtn rare" data-view="kanban" aria-label="קנבן">${icon.kanban}</button>
+        <button class="navbtn" data-view="profit" aria-label="רווח">${icon.chart}<span class="nl">רווח</span></button>
+        <button class="navbtn rare" data-view="log" aria-label="שינויים">${icon.history}</button>
+        <button class="navbtn rare bottom" data-view="admin" aria-label="ניהול והגדרות">${icon.gear}</button>
+        <button class="navbtn rare" data-act="logout" aria-label="התנתקות">${icon.logout}</button>
+        <button class="navbtn more" data-act="more" aria-label="עוד" aria-haspopup="true">${icon.more}<span class="nl">עוד</span></button>
       </nav>
       <div class="main">
         <div class="top">
@@ -249,12 +251,32 @@
     shell.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { S.view = b.dataset.view; renderContent(); window.scrollTo(0, 0); document.getElementById('content').scrollTop = 0; }));
     shell.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => { S.view = 'urgent'; S.search = ''; const q0 = shell.querySelector('#q'); if (q0) q0.value = ''; closePanel(); renderContent(); window.scrollTo(0, 0); document.getElementById('content').scrollTop = 0; }));
     shell.querySelector('[data-act=logout]').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+    shell.querySelector('[data-act=more]').addEventListener('click', openMore);
     shell.querySelector('[data-act=new]').addEventListener('click', () => newItem(S.groups[0].id, 'לקוח חדש', true));
     shell.querySelectorAll('[data-act=ask]').forEach((b) => b.addEventListener('click', openAsk));
     const q = shell.querySelector('#q');
     q.value = S.search;
     q.addEventListener('input', () => { S.search = q.value.trim().toLowerCase(); if (S.search && !['table', 'kanban'].includes(S.view)) S.view = 'table'; renderContent(); });
     renderContent();
+  }
+
+  // mobile "עוד" sheet: the rarer screens
+  function openMore() {
+    const sc = h('<div class="scrim more-scrim"></div>');
+    const sh = h(`<div class="sheet" role="dialog" aria-label="עוד"><div class="grab"></div>
+      <button data-go="kanban">${icon.kanban}<span>קנבן</span></button>
+      <button data-go="log">${icon.history}<span>שינויים</span></button>
+      <button data-go="admin">${icon.gear}<span>ניהול והגדרות</span></button>
+      <button data-go="logout" class="danger">${icon.logout}<span>התנתקות</span></button></div>`);
+    const close = () => { sc.remove(); sh.remove(); };
+    sc.addEventListener('click', close);
+    sh.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', async () => {
+      close();
+      if (b.dataset.go === 'logout') { await sb.auth.signOut(); return location.reload(); }
+      S.view = b.dataset.go; renderContent(); window.scrollTo(0, 0);
+    }));
+    document.body.append(sc, sh);
+    sh.querySelector('button').focus();
   }
 
   function filtered() {
@@ -356,6 +378,7 @@
       const on = b.dataset.view === S.view;
       b.setAttribute(b.classList.contains('tab') ? 'aria-selected' : 'aria-current', on);
     });
+    const mb = document.querySelector('[data-act=more]'); if (mb) mb.setAttribute('aria-current', ['kanban', 'log', 'admin'].includes(S.view));
     renderStats(); renderFbar(); renderBadge();
     const el = document.getElementById('content');
     el.innerHTML = '';
@@ -880,6 +903,7 @@
       if (/^אפשרויות בעמודה/.test(a.field)) { let o = {}, n = {}; try { o = JSON.parse(a.old_val || '{}'); n = JSON.parse(a.new_val || '{}'); } catch (e) {} const add = Object.keys(n).filter((k) => n[k] && !o[k]).map((k) => n[k]), ren = Object.keys(n).filter((k) => o[k] && n[k] && o[k] !== n[k]).map((k) => `${o[k]} ← ${n[k]}`), del = Object.keys(o).filter((k) => o[k] && !n[k]).map((k) => o[k]); return `${a.field}: ${[add.length ? 'נוספו ' + add.join(', ') : '', ren.length ? 'שונו ' + ren.join(', ') : '', del.length ? 'הוסרו ' + del.join(', ') : ''].filter(Boolean).join(' · ') || 'עודכנו'}`; }
       return a.old_val && a.new_val ? `${a.field}: ${a.old_val} ← ${a.new_val}` : `${a.field}: ${a.new_val || a.old_val || ''}`;
     }
+    if (a.field === '_pay_ok') return a.new_val ? 'התשלומים סומנו כתקינים' : 'בוטל הסימון "תשלומים תקינים"';
     const col = ALL_COLS().find((c) => c.id === a.field);
     const label = a.field === 'name' ? 'שם' : a.field === 'group' ? 'קבוצה' : col ? col.title : a.field;
     const show = (raw) => {
@@ -920,12 +944,14 @@
     const who = S.logWho || '';
     const chips = wrap.querySelector('.fchips');
     [['', 'כולם']].concat(S.members.map((m) => [m.name, m.name])).forEach(([v, t]) => { const b = h(`<button class="fchip${v === who ? ' on' : ''}" aria-pressed="${v === who}">${esc(t)}</button>`); b.addEventListener('click', () => { S.logWho = v; renderContent(); }); chips.appendChild(b); });
+    const fail = () => { const body = wrap.querySelector('.lbody'); if (!body || body.dataset.done) return; body.innerHTML = ''; const e = h('<div class="empty-state">לא הצליח לטעון. <button class="btn text">לנסות שוב</button></div>'); e.querySelector('button').addEventListener('click', () => location.reload()); body.appendChild(e); };
+    setTimeout(fail, 12000);
     (async () => {
       let q = sb.from('rys_activity').select('*').order('created_at', { ascending: false }).limit(300);
       if (who) q = q.eq('user_name', who);
       const [{ data, error }, { data: cols }] = await Promise.all([q, sb.from('rys_columns').select('board_id,id,title,type,settings')]);
-      const body = wrap.querySelector('.lbody'); body.innerHTML = '';
-      if (error) return body.appendChild(h('<div class="empty-state">שגיאה בטעינה</div>'));
+      const body = wrap.querySelector('.lbody'); body.innerHTML = ''; body.dataset.done = '1';
+      if (error) { delete body.dataset.done; return fail(); }
       S.allColumns = cols || null;
       const ups = (S.allUpdates || []).filter((u) => !who || authorName(u) === who).slice().sort((x, y) => (y.created_at > x.created_at ? 1 : -1)).slice(0, 100)
         .map((u) => ({ upd: true, item_id: u.item_id, user_name: authorName(u), created_at: u.created_at, text: (u.parent_id ? 'תגובה: ' : 'עדכון: ') + plain(u.body).slice(0, 160) }));
@@ -955,7 +981,7 @@
         ul.appendChild(li);
       });
       body.appendChild(ul);
-    })();
+    })().catch((e) => { console.error(e); const b = wrap.querySelector('.lbody'); if (b) delete b.dataset.done; fail(); });
     return wrap;
   }
 
@@ -1007,11 +1033,17 @@
   }
   // payment rows must add up to the deal, and every row with an amount must be "שולם"
   const nisNum = (v) => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return String(v == null ? '' : v).trim() && !isNaN(n) ? n : null; };
+  function paySig(it) {
+    const rows = S.subitems.filter((x) => x.parent_item_id === it.id && nisNum(x.vals.text_mm2tdf23) != null);
+    return rows.map((x) => x.id + ':' + nisNum(x.vals.text_mm2tdf23) + ':' + ((x.vals.status || {}).index ?? '')).sort().join(',') + '|' + nisNum(it.vals.numeric_mkzb5nh7);
+  }
   function payIssue(it) {
     if (['group_mm1qdp4y', 'group_incomplete', 'group_pending'].includes(it.group_id)) return null;
     const rows = S.subitems.filter((x) => x.parent_item_id === it.id && nisNum(x.vals.text_mm2tdf23) != null);
     if (!rows.length) return null;
     const total = rows.reduce((a, x) => a + nisNum(x.vals.text_mm2tdf23), 0), deal = nisNum(it.vals.numeric_mkzb5nh7);
+    // a manager confirmed these exact numbers are fine; any later change flags it again
+    if (it.vals._pay_ok && it.vals._pay_ok === paySig(it)) return null;
     const out = [];
     if (deal != null && Math.abs(total - deal) > 0.5) out.push(`התשלומים ${total.toLocaleString('he-IL')} ₪, העסקה ${deal.toLocaleString('he-IL')} ₪`);
     const unpaid = rows.filter((x) => String((x.vals.status || {}).index) !== '1').length;
@@ -1078,7 +1110,12 @@
     }
     // payments that don't add up
     const bad = S.items.map((i) => [i, payIssue(i)]).filter((x) => x[1]);
-    if (bad.length) { const ps = sec('בדיקת תשלומים', 'סכום שורות התשלום לא שווה לעסקה, או שיש תשלום שלא סומן "שולם".', bad.length); bad.forEach(([it, why]) => ps.appendChild(urgentRow(it, `<b style="color:var(--danger)">${esc(why)}</b>`))); }
+    if (bad.length) { const ps = sec('בדיקת תשלומים', 'סכום שורות התשלום לא שווה לעסקה, או שיש תשלום שלא סומן "שולם".', bad.length); bad.forEach(([it, why]) => {
+      const row = h('<div class="okrow"></div>'); row.appendChild(urgentRow(it, `<b style="color:var(--danger)">${esc(why)}</b>`));
+      const ok = h('<button class="btn text">תקין</button>');
+      ok.addEventListener('click', async () => { ok.disabled = true; const before = JSON.parse(JSON.stringify(it.vals)); it.vals = Object.assign({}, it.vals, { _pay_ok: paySig(it) }); const { error } = await sb.from('rys_items').update({ vals: it.vals }).eq('id', it.id); if (error) { it.vals = before; ok.disabled = false; return toast('השמירה נכשלה'); } toast('סומן כתקין'); renderContent(); });
+      row.appendChild(ok); ps.appendChild(row);
+    }); }
     return wrap;
   }
 
