@@ -9,7 +9,7 @@
     user: null, me: null,
     groups: [], subGroups: [], columns: [], subColumns: [], people: {}, members: [],
     items: [], subitems: [], updCounts: {},
-    sel: new Set(), view: 'table', search: '', groupFilter: null, collapsed: {},
+    sel: new Set(), view: 'urgent', search: '', groupFilter: null, collapsed: {},
     openItem: null, panelTab: 'updates',
     sort: null, filters: {}, updText: {}, lastAct: {}, mentions: [], mentionDone: new Set(), staleDays: 7
   };
@@ -200,6 +200,8 @@
       if (!S.me) { await sb.auth.signOut(); renderLogin('למשתמש הזה אין גישה למערכת'); return; }
       renderShell();
       subscribe();
+      openFromHash();
+      setTimeout(askPush, 1200);
     } catch (e) {
       $app.innerHTML = `<div class="empty-state">שגיאה בטעינה: ${esc(e.message)}</div>`;
     }
@@ -211,9 +213,9 @@
     const shell = h(`<div class="shell">
       <nav class="nav" aria-label="תפריט ראשי">
         <button class="logo" data-home aria-label="מסך הבית">RYS</button>
+        <button class="navbtn" data-view="urgent" aria-label="מה דחוף">${icon.bell}<span class="badge" data-badge hidden></span></button>
         <button class="navbtn" data-view="table" aria-label="טבלה">${icon.board}</button>
         <button class="navbtn" data-view="kanban" aria-label="קנבן">${icon.kanban}</button>
-        <button class="navbtn" data-view="urgent" aria-label="מה דחוף">${icon.bell}<span class="badge" data-badge hidden></span></button>
         <button class="navbtn" data-view="profit" aria-label="רווח">${icon.chart}</button>
         <button class="navbtn" data-view="log" aria-label="שינויים">${icon.history}</button>
         <button class="navbtn bottom" data-view="admin" aria-label="ניהול והגדרות">${icon.gear}</button>
@@ -223,9 +225,9 @@
         <div class="top">
           <h1><button class="home" data-home>Restart your soul</button> <small id="total"></small></h1>
           <div class="tabs" role="tablist">
+            <button class="tab" role="tab" data-view="urgent">מה דחוף <span class="badge" data-badge hidden></span></button>
             <button class="tab" role="tab" data-view="table">טבלה ראשית</button>
             <button class="tab" role="tab" data-view="kanban">קנבן</button>
-            <button class="tab" role="tab" data-view="urgent">מה דחוף <span class="badge" data-badge hidden></span></button>
             <button class="tab" role="tab" data-view="profit">רווח</button>
             <button class="tab" role="tab" data-view="log">שינויים</button>
             <button class="tab" role="tab" data-view="admin">ניהול</button>
@@ -243,13 +245,13 @@
     </div>`);
     $app.appendChild(shell);
     shell.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { S.view = b.dataset.view; renderContent(); window.scrollTo(0, 0); document.getElementById('content').scrollTop = 0; }));
-    shell.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => { S.view = 'table'; S.search = ''; const q0 = shell.querySelector('#q'); if (q0) q0.value = ''; closePanel(); renderContent(); window.scrollTo(0, 0); document.getElementById('content').scrollTop = 0; }));
+    shell.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => { S.view = 'urgent'; S.search = ''; const q0 = shell.querySelector('#q'); if (q0) q0.value = ''; closePanel(); renderContent(); window.scrollTo(0, 0); document.getElementById('content').scrollTop = 0; }));
     shell.querySelector('[data-act=logout]').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
     shell.querySelector('[data-act=new]').addEventListener('click', () => newItem(S.groups[0].id, 'לקוח חדש', true));
     shell.querySelectorAll('[data-act=ask]').forEach((b) => b.addEventListener('click', openAsk));
     const q = shell.querySelector('#q');
     q.value = S.search;
-    q.addEventListener('input', () => { S.search = q.value.trim().toLowerCase(); renderContent(); });
+    q.addEventListener('input', () => { S.search = q.value.trim().toLowerCase(); if (S.search && !['table', 'kanban'].includes(S.view)) S.view = 'table'; renderContent(); });
     renderContent();
   }
 
@@ -414,7 +416,8 @@
     opts = opts || {};
     const row = h(`<div class="row" style="grid-template-columns:${tpl}"></div>`);
     const n = S.updCounts[it.id] || 0;
-    const name = h(`<div class="cell name">${opts.noOpen ? '' : `<input type="checkbox" class="sel" aria-label="בחירת ${esc(it.name)}" ${S.sel.has(it.id) ? 'checked' : ''}>`}<button class="nm" title="${esc(it.name)}">${esc(it.name) || '<span style="color:#999">ללא שם</span>'}</button>${opts.noOpen ? '' : `<button class="open" aria-label="פתיחת ${esc(it.name)}, ${n} עדכונים">${icon.chat}${n || ''}</button>`}</div>`);
+    const pi = opts.noOpen ? null : payIssue(it);
+    const name = h(`<div class="cell name">${opts.noOpen ? '' : `<input type="checkbox" class="sel" aria-label="בחירת ${esc(it.name)}" ${S.sel.has(it.id) ? 'checked' : ''}>`}${pi ? `<span class="paywarn" title="${esc(pi)}" aria-label="בעיה בתשלומים: ${esc(pi)}">₪!</span>` : ''}<button class="nm" title="${esc(it.name)}">${esc(it.name) || '<span style="color:#999">ללא שם</span>'}</button>${opts.noOpen ? '' : `<button class="open" aria-label="פתיחת ${esc(it.name)}, ${n} עדכונים">${icon.chat}${n || ''}</button>`}</div>`);
     name.querySelector('.nm').addEventListener('click', () => opts.noOpen ? editText(name, it.name, (v) => saveItem(it, { name: v }).then(opts.onChange)) : openPanel(it));
     name.querySelector('.nm').addEventListener('dblclick', (e) => { e.preventDefault(); editText(name, it.name, (v) => saveItem(it, { name: v }).then(() => (opts.onChange || renderContent)())); });
     if (!opts.noOpen) {
@@ -766,7 +769,7 @@
     const comp = h(`<div class="composer"><label class="sr" for="newupd">עדכון חדש</label><textarea id="newupd" placeholder="כתוב עדכון על הלקוח..."></textarea><div class="acts"><button class="btn" data-post>פרסום עדכון</button></div></div>`);
     mentionButtons(comp);
     comp.querySelector('[data-post]').addEventListener('click', async () => {
-      const t = comp.querySelector('textarea').value.trim(); if (!t) return;
+      const t = withTags(comp.querySelector('textarea')); if (!t) return;
       await addUpdate(it, t, null); renderPanel();
     });
     body.appendChild(comp);
@@ -789,7 +792,7 @@
         rb.remove();
         const f = h(`<div class="composer" style="margin:10px 0 0"><label class="sr" for="rep-${u.id}">תגובה</label><textarea id="rep-${u.id}" placeholder="כתוב תגובה..." style="min-height:60px"></textarea><div class="acts"><button class="btn" data-post>שליחה</button></div></div>`);
         mentionButtons(f);
-        f.querySelector('[data-post]').addEventListener('click', async () => { const t = f.querySelector('textarea').value.trim(); if (t) { await addUpdate(it, t, u.id); renderPanel(); } });
+        f.querySelector('[data-post]').addEventListener('click', async () => { const t = withTags(f.querySelector('textarea')); if (t) { await addUpdate(it, t, u.id); renderPanel(); } });
         card.appendChild(f); f.querySelector('textarea').focus();
       });
       card.appendChild(rb);
@@ -829,17 +832,25 @@
     S.members.filter((m) => m.person_id).forEach((m) => { html = html.split(esc('@' + m.name)).join(`<a class="user_mention_editor" data-mention-type="User" data-mention-id="${esc(m.person_id)}">@${esc(m.name)}</a>`); });
     return html;
   };
+  // one tap tags the partner: he sees it in "מה דחוף" and gets a phone notification
   function mentionButtons(comp) {
     const acts = comp.querySelector('.acts'); const ta = comp.querySelector('textarea');
+    ta._tags = new Set();
     S.members.filter((m) => m.user_id !== S.user.id && m.person_id).forEach((m) => {
-      const b = h(`<button class="btn ghost small" type="button" title="תיוג: ${esc(m.name)} יראה את זה ב'מה דחוף'">@${esc(m.name)}</button>`);
-      b.addEventListener('click', () => { const pos = ta.selectionStart ?? ta.value.length; const ins = (pos && !/\s$/.test(ta.value.slice(0, pos)) ? ' ' : '') + '@' + m.name + ' '; ta.value = ta.value.slice(0, pos) + ins + ta.value.slice(pos); ta.focus(); ta.selectionStart = ta.selectionEnd = pos + ins.length; });
+      const b = h(`<button class="tagbtn" type="button" aria-pressed="false">${icon.bell}<span>לתייג את ${esc(m.name)}</span></button>`);
+      b.addEventListener('click', () => { const on = !ta._tags.has(m.name); if (on) ta._tags.add(m.name); else ta._tags.delete(m.name); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? `${m.name} יקבל התראה` : `לתייג את ${m.name}`; });
       acts.appendChild(b);
     });
   }
+  function withTags(ta) {
+    let t = ta.value.trim(); if (!t) return '';
+    (ta._tags || new Set()).forEach((n) => { if (!t.includes('@' + n)) t = '@' + n + ' ' + t; });
+    return t;
+  }
   async function addUpdate(it, text, parentId) {
-    const { error } = await sb.from('rys_updates').insert({ item_id: it.id, parent_id: parentId, body: textToHtml(text), creator_id: S.me.person_id, creator_name: S.me.name });
+    const { data: row, error } = await sb.from('rys_updates').insert({ item_id: it.id, parent_id: parentId, body: textToHtml(text), creator_id: S.me.person_id, creator_name: S.me.name }).select('id,body').single();
     if (error) return toast('הפרסום נכשל: ' + error.message);
+    if (row && row.body.includes('data-mention-id=')) sb.functions.invoke('rys-push', { body: { update_id: row.id } }).catch(() => {});
     if (!parentId) S.updCounts[it.id] = (S.updCounts[it.id] || 0) + 1;
     saveItem(it, { updated_at: new Date().toISOString() });
     renderContent();
@@ -992,6 +1003,19 @@
     r.addEventListener('click', () => openPanel(it));
     return r;
   }
+  // payment rows must add up to the deal, and every row with an amount must be "שולם"
+  const nisNum = (v) => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return String(v == null ? '' : v).trim() && !isNaN(n) ? n : null; };
+  function payIssue(it) {
+    if (['group_mm1qdp4y', 'group_incomplete', 'group_pending'].includes(it.group_id)) return null;
+    const rows = S.subitems.filter((x) => x.parent_item_id === it.id && nisNum(x.vals.text_mm2tdf23) != null);
+    if (!rows.length) return null;
+    const total = rows.reduce((a, x) => a + nisNum(x.vals.text_mm2tdf23), 0), deal = nisNum(it.vals.numeric_mkzb5nh7);
+    const out = [];
+    if (deal != null && Math.abs(total - deal) > 0.5) out.push(`התשלומים ${total.toLocaleString('he-IL')} ₪, העסקה ${deal.toLocaleString('he-IL')} ₪`);
+    const unpaid = rows.filter((x) => String((x.vals.status || {}).index) !== '1').length;
+    if (unpaid) out.push(unpaid === 1 ? 'תשלום אחד לא סומן "שולם"' : `${unpaid} תשלומים לא סומנו "שולם"`);
+    return out.length ? out.join(' · ') : null;
+  }
   function renderUrgent() {
     const wrap = h('<div class="urgent"></div>');
     const sec = (title, sub, count) => { const x = h(`<section class="usec"><h2>${title} <span class="cnt">${count}</span></h2>${sub ? `<p class="usub">${sub}</p>` : ''}</section>`); wrap.appendChild(x); return x; };
@@ -1050,6 +1074,9 @@
       const rows = S.items.filter((i) => i.group_id !== 'group_mm1qdp4y' && i.vals.color_mkzan83x && String(i.vals.color_mkzan83x.index) === '2');
       if (rows.length) { const x = sec('טרם סופק', 'לקוחות (לא מבוטלים) שסטטוס האספקה שלהם "טרם סופק".', rows.length); rows.forEach((it) => x.appendChild(urgentRow(it, esc((S.groups.find((g) => g.id === it.group_id) || {}).title || '')))); }
     }
+    // payments that don't add up
+    const bad = S.items.map((i) => [i, payIssue(i)]).filter((x) => x[1]);
+    if (bad.length) { const ps = sec('בדיקת תשלומים', 'סכום שורות התשלום לא שווה לעסקה, או שיש תשלום שלא סומן "שולם".', bad.length); bad.forEach(([it, why]) => ps.appendChild(urgentRow(it, `<b style="color:var(--danger)">${esc(why)}</b>`))); }
     return wrap;
   }
 
@@ -1190,6 +1217,38 @@
     return c;
   }
 
+  /* ---------- phone notifications ---------- */
+  const VAPID = 'BPC7YakFwpfbfUOynOSm0IdvXfumHdFa1eUMsx11nzIwPAruux5bacUI_sRYbSRTe1MpqjFi5MPkXsNTQyp1-_Q';
+  const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const b64 = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+  async function subscribePush() {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
+    const j = sub.toJSON();
+    await sb.from('rys_push_subs').upsert({ endpoint: j.endpoint, user_id: S.user.id, sub: j });
+  }
+  function askPush() {
+    if (!pushOk()) return;
+    if (Notification.permission === 'granted') { subscribePush().catch(() => {}); return; }
+    if (Notification.permission !== 'default') return;
+    let later = 0; try { later = Number(localStorage.getItem('rys_push_later') || 0); } catch (e) {}
+    if (Date.now() < later) return;
+    const other = (S.members.find((m) => m.user_id !== S.user.id) || {}).name || 'השותף';
+    const d = h(`<div class="pushask" role="dialog" aria-modal="true" aria-labelledby="pa-t"><div class="pacard">${icon.bell}<h2 id="pa-t">התראות על עדכונים</h2><p>כדי שתקבל התראה בטלפון כש${esc(other)} מתייג אותך בעדכון על לקוח (וכשאתה מתייג אותו, הוא יקבל), צריך לאשר התראות. נשתמש בהן רק בשביל העדכונים שלכם אחד לשני.</p><div class="arow"><button class="btn" data-yes>אישור התראות</button><button class="btn ghost" data-no>לא עכשיו</button></div></div></div>`);
+    d.querySelector('[data-no]').addEventListener('click', () => { try { localStorage.setItem('rys_push_later', String(Date.now() + 3 * 864e5)); } catch (e) {} d.remove(); });
+    d.querySelector('[data-yes]').addEventListener('click', async () => {
+      const r = await Notification.requestPermission(); d.remove();
+      if (r === 'granted') { try { await subscribePush(); toast('ההתראות פעילות'); } catch (e) { toast('לא הצלחתי להפעיל התראות'); } }
+    });
+    document.body.appendChild(d); d.querySelector('[data-yes]').focus();
+  }
+  function openFromHash(id) {
+    id = id || (location.hash.match(/^#item-(\d+)$/) || [])[1]; if (!id) return;
+    const it = S.items.find((i) => String(i.id) === String(id)); if (it) openPanel(it, 'updates');
+    try { history.replaceState(history.state, '', location.pathname); } catch (e) {}
+  }
+
   /* ---------- realtime ---------- */
   let chan = null;
   function subscribe() {
@@ -1219,5 +1278,8 @@
 
   sb.auth.onAuthStateChange((_e, session) => { setTimeout(() => start(session), 0); });
   sb.auth.getSession().then(({ data }) => start(data.session));
-  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((r) => r.forEach((x) => x.unregister()));
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('message', (e) => { const id = e.data && e.data.openItem; if (id) openFromHash(String(id)); });
+  }
 })();

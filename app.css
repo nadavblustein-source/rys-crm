@@ -324,3 +324,15 @@ button.logo{border:0;cursor:pointer;font-family:inherit}
   .qbtn.wa{color:#1f9d55}
   .panel .psum .phrow .iconlink{display:none}
 }
+.tagbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;cursor:pointer}
+.tagbtn svg{width:16px;height:16px}
+.tagbtn[aria-pressed=true]{background:#fff4d6;border-color:#fdab3d;color:#8a5a00;font-weight:500}
+.pushask{position:fixed;inset:0;background:rgba(20,24,40,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.pacard{background:#fff;border-radius:18px;padding:22px 20px;max-width:420px;width:100%;text-align:center;box-shadow:var(--shadow)}
+.pacard svg{width:36px;height:36px;color:var(--primary)}
+.pacard h2{margin:8px 0 6px;font-size:20px}
+.pacard p{margin:0 0 16px;color:var(--muted);line-height:1.5}
+.pacard .arow{display:flex;gap:10px;justify-content:center}
+@media (min-width:761px){.pushask{align-items:center}}
+.paywarn{flex:none;background:var(--danger,#c4314b);color:#fff;border-radius:6px;font-size:11px;font-weight:700;padding:2px 5px;line-height:1.2}
+@media (max-width:760px){ .top .tabs{display:none} }
