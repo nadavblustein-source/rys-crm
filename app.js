@@ -402,7 +402,7 @@
     S.groups.forEach((g) => {
       const rows = list.filter((i) => i.group_id === g.id);
       if ((S.search || S.groupFilter || Object.keys(S.filters).length) && !rows.length) return;
-      const collapsed = !!S.collapsed[g.id];
+      const collapsed = !!S.collapsed[g.id] && !S.search;
       const sec = h(`<section class="group">
         <div class="ghead"><button class="toggle" aria-expanded="${!collapsed}" style="color:${darken(g.color)}">${collapsed ? icon.chevL : icon.chev}${esc(g.title)} <span class="count">${rows.length} לקוחות</span></button></div>
       </section>`);
@@ -588,7 +588,11 @@
     S.groups.forEach((g) => {
       const rows = list.filter((i) => i.group_id === g.id);
       if (!rows.length) return;
-      wrap.appendChild(h(`<h2 style="font-size:16px;color:${darken(g.color)};margin:14px 0 8px">${esc(g.title)} <span style="color:#62636f;font-weight:400;font-size:13px">${rows.length}</span></h2>`));
+      const collapsed = !!S.collapsed[g.id] && !S.search;
+      const gh = h(`<button class="cghead${collapsed ? ' shut' : ''}" aria-expanded="${!collapsed}" style="color:${darken(g.color)}">${icon.chev}<span>${esc(g.title)}</span><span class="count">${rows.length}</span></button>`);
+      gh.addEventListener('click', () => { S.collapsed[g.id] = !collapsed; try { localStorage.setItem('rys_collapsed', JSON.stringify(S.collapsed)); } catch (e) {} renderContent(); });
+      wrap.appendChild(gh);
+      if (collapsed) return;
       rows.forEach((it) => {
         const st = stCol ? statusInfo(stCol, it.vals[stCol.id]) : {};
         const pk = pkgCol ? statusInfo(pkgCol, it.vals[pkgCol.id]) : {};
