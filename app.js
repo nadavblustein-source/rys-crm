@@ -894,7 +894,7 @@
     if (error) return body.appendChild(h('<div class="empty-state">שגיאה</div>'));
     if (!data.length) return body.appendChild(h('<div class="empty-state">כאן יופיעו כל השינויים שייעשו מעכשיו במערכת החדשה</div>'));
     const ul = h('<ul class="log"></ul>');
-    data.forEach((a) => ul.appendChild(h(`<li><b>${esc(a.user_name || 'מערכת')}</b><span>${esc(actText(a))}</span><span class="when">${esc(fmtWhen(a.created_at))}</span></li>`)));
+    data.filter((a) => a.field !== '_pushed').forEach((a) => ul.appendChild(h(`<li><b>${esc(a.user_name || 'מערכת')}</b><span>${esc(actText(a))}</span><span class="when">${esc(fmtWhen(a.created_at))}</span></li>`)));
     body.appendChild(ul);
   }
 
@@ -961,7 +961,7 @@
       S.allColumns = cols || null;
       const ups = (S.allUpdates || []).filter((u) => !who || authorName(u) === who).slice().sort((x, y) => (y.created_at > x.created_at ? 1 : -1)).slice(0, 100)
         .map((u) => ({ upd: true, item_id: u.item_id, user_name: authorName(u), created_at: u.created_at, text: (u.parent_id ? 'תגובה: ' : 'עדכון: ') + plain(u.body).slice(0, 160) }));
-      const rows = data.concat(ups).sort((x, y) => (y.created_at > x.created_at ? 1 : -1)).slice(0, 300);
+      const rows = data.filter((r) => r.field !== '_pushed').concat(ups).sort((x, y) => (y.created_at > x.created_at ? 1 : -1)).slice(0, 300);
       const ids = [...new Set(rows.map((r) => r.item_id).filter(Boolean))];
       const known = {}; S.items.concat(S.subitems).forEach((i) => { known[i.id] = i; });
       const miss = ids.filter((id) => !known[id]);
@@ -1290,14 +1290,25 @@
     const j = sub.toJSON();
     await sb.from('rys_push_subs').upsert({ endpoint: j.endpoint, user_id: S.user.id, sub: j });
   }
+  // iPhone in Safari (not added to the home screen yet): one small how-to card
+  function installHint() {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!ios || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return;
+    let later = 0; try { later = Number(localStorage.getItem('rys_install_later') || 0); } catch (e) {}
+    if (Date.now() < later) return;
+    const d = h(`<div class="installhint" role="dialog" aria-labelledby="ih-t"><img src="icon-192.png" alt="" width="44" height="44"><div><b id="ih-t">להוסיף את RYS למסך הבית</b><p>לוחצים על כפתור השיתוף <span class="shr" aria-label="שיתוף">⬆︎</span> בתחתית הדפדפן, ואז על "הוספה למסך הבית". מעכשיו נפתח במסך מלא, כמו אפליקציה, ותקבל התראות.</p></div><button class="x" aria-label="סגירה">${icon.close}</button></div>`);
+    d.querySelector('.x').addEventListener('click', () => { try { localStorage.setItem('rys_install_later', String(Date.now() + 7 * 864e5)); } catch (e) {} d.remove(); });
+    document.body.appendChild(d);
+  }
   function askPush() {
+    installHint();
     if (!pushOk()) return;
     if (Notification.permission === 'granted') { subscribePush().catch(() => {}); return; }
     if (Notification.permission !== 'default') return;
     let later = 0; try { later = Number(localStorage.getItem('rys_push_later') || 0); } catch (e) {}
     if (Date.now() < later) return;
     const other = (S.members.find((m) => m.user_id !== S.user.id) || {}).name || 'השותף';
-    const d = h(`<div class="pushask" role="dialog" aria-modal="true" aria-labelledby="pa-t"><div class="pacard">${icon.bell}<h2 id="pa-t">התראות על עדכונים</h2><p>כדי שתקבל התראה בטלפון כש${esc(other)} מתייג אותך בעדכון על לקוח (וכשאתה מתייג אותו, הוא יקבל), צריך לאשר התראות. נשתמש בהן רק בשביל העדכונים שלכם אחד לשני.</p><div class="arow"><button class="btn" data-yes>אישור התראות</button><button class="btn ghost" data-no>לא עכשיו</button></div></div></div>`);
+    const d = h(`<div class="pushask" role="dialog" aria-modal="true" aria-labelledby="pa-t"><div class="pacard">${icon.bell}<h2 id="pa-t">התראות לטלפון</h2><p>כדי שתקבל התראה כשמגיע ליד חדש מהטופס, וכש${esc(other)} מתייג אותך בעדכון על לקוח, צריך לאשר התראות. נשתמש בהן רק בשביל זה.</p><div class="arow"><button class="btn" data-yes>אישור התראות</button><button class="btn ghost" data-no>לא עכשיו</button></div></div></div>`);
     d.querySelector('[data-no]').addEventListener('click', () => { try { localStorage.setItem('rys_push_later', String(Date.now() + 3 * 864e5)); } catch (e) {} d.remove(); });
     d.querySelector('[data-yes]').addEventListener('click', async () => {
       const r = await Notification.requestPermission(); d.remove();

@@ -376,3 +376,11 @@ button,a,input,select,textarea,label{touch-action:manipulation}
 @media (max-width:760px){
   input,select,textarea,.search input,.cell input.inline,.addrow input,.composer textarea{font-size:16px}
 }
+.installhint{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:42;background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.2);padding:12px 12px 12px 40px;display:flex;gap:12px;align-items:flex-start}
+.installhint img{border-radius:10px;flex:none}
+.installhint b{font-size:15px}
+.installhint p{margin:4px 0 0;font-size:14px;color:var(--muted);line-height:1.45}
+.installhint .shr{display:inline-block;color:var(--primary);font-weight:700}
+.installhint .x{position:absolute;left:6px;top:6px;border:0;background:transparent;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.installhint .x svg{width:18px;height:18px}
+@media (min-width:761px){.installhint{display:none}}
