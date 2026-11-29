@@ -370,3 +370,9 @@ button.logo{border:0;cursor:pointer;font-family:inherit}
 .cghead.shut svg{transform:rotate(-90deg)}
 .cghead .count{font-size:13px;font-weight:500;color:var(--muted);background:#e9ebf2;border-radius:999px;padding:1px 9px}
 .cghead.shut{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 0 var(--line);margin:8px 0}
+/* app-like: no pinch/double-tap zoom, no sideways drift, no auto-zoom on inputs */
+html,body{touch-action:pan-x pan-y;overflow-x:hidden}
+button,a,input,select,textarea,label{touch-action:manipulation}
+@media (max-width:760px){
+  input,select,textarea,.search input,.cell input.inline,.addrow input,.composer textarea{font-size:16px}
+}

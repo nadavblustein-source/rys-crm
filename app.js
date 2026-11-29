@@ -6,6 +6,8 @@
   const C = window.RYS_CONFIG;
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, lock: (name, timeout, fn) => fn() } });
   const $app = document.getElementById('app');
+  // feel like an app on iPhone: block pinch-zoom (Safari ignores user-scalable=no)
+  ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
 
   const S = {
     user: null, me: null,
