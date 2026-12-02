@@ -1061,11 +1061,19 @@
     const n = myMentions().length + S.items.filter((i) => i.group_id === 'group_pending').length;
     document.querySelectorAll('[data-badge]').forEach((b) => { b.hidden = !n; b.textContent = n; });
   }
-  function urgentRow(it, extra) {
+  // one row in "מה דחוף": avatar, name + details, last update, how long it waits, optional action button
+  function urgentRow(it, extra, o) {
+    o = o || {};
     const g = S.groups.find((x) => x.id === it.group_id) || {};
     const lu = S.lastUpd[it.id];
-    const r = h(`<button class="urow" style="border-right-color:${esc(g.color || '#ccc')}"><span class="u1"><b>${esc(it.name)}</b><span class="ud">${extra || ''}</span></span>${lu ? `<span class="u2">${esc(lu.who || '')}: ${esc(lu.text.slice(0, 120))}${lu.text.length > 120 ? '…' : ''}</span>` : ''}</button>`);
-    r.addEventListener('click', () => openPanel(it));
+    const col = o.color || g.color || '#9a9ca8';
+    const age = o.age == null ? '' : `<span class="upill ${o.age >= 7 ? 'hot' : o.age >= 2 ? 'warm' : ''}">${o.age <= 0 ? 'היום' : o.age === 1 ? 'יום' : o.age + ' ימים'}</span>`;
+    const r = h(`<div class="urow2">
+      <button class="umain"><span class="uav" style="background:${esc(col)}22;color:${esc(darken(col))}">${esc(initials(it.name))}</span>
+        <span class="utx"><span class="un">${esc(it.name)}</span>${extra ? `<span class="ume">${extra}</span>` : ''}${lu ? `<span class="ulu">${icon.chat}<span><b>${esc(lu.who || '')}</b> ${esc(lu.text.slice(0, 140))}${lu.text.length > 140 ? '…' : ''}</span></span>` : ''}</span>
+        ${age}</button></div>`);
+    r.querySelector('.umain').addEventListener('click', () => openPanel(it));
+    if (o.action) r.appendChild(o.action);
     return r;
   }
   // payment rows must add up to the deal, and every row with an amount must be "שולם"
@@ -1087,96 +1095,111 @@
     if (unpaid) out.push(unpaid === 1 ? 'תשלום אחד לא סומן "שולם"' : `${unpaid} תשלומים לא סומנו "שולם"`);
     return out.length ? out.join(' · ') : null;
   }
+  const UICON = {
+    pending: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg>',
+    mentions: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>',
+    stuck: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    wait: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9"/></svg>',
+    deliv: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
+    pay: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
+    done: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3L17 9"/></svg>'
+  };
   function renderUrgent() {
     const wrap = h('<div class="urgent"></div>');
     const me = S.me && S.me.person_id ? String(S.me.person_id) : null;
     // "mine": customers I manage, plus customers with no manager
     const mine = (it) => { if (!S.urgMine || !me) return true; const p = it.vals.person; return !p || !p.length || p.map(String).includes(me); };
-    const waited = (n) => n <= 0 ? 'מהיום' : n === 1 ? 'מחכה יום' : `מחכה ${n} ימים`;
+    const ageOf = (it) => daysAgo(S.lastAct[it.id] || it.updated_at);
     const secs = [];
-    const sec = (key, title, sub, count) => { const x = h(`<section class="usec" id="u-${key}"><h2>${title} <span class="cnt">${count}</span></h2>${sub ? `<p class="usub">${sub}</p>` : ''}</section>`); secs.push({ key, title, count, el: x }); return x; };
+    // a section is a white card: coloured icon, title, explanation, count, then its rows
+    const sec = (key, title, sub, count, ic, color, extraHead) => {
+      const x = h(`<section class="usec2" id="u-${key}"><header><span class="uic" style="background:${color}1f;color:${color}">${ic}</span><div class="uht"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><span class="ucnt" style="background:${color}">${count}</span></header><div class="ulist"></div></section>`);
+      if (extraHead) x.querySelector('.uht').appendChild(extraHead);
+      secs.push({ key, title, count, ic, color, el: x }); return x.querySelector('.ulist');
+    };
     // 0. new from the customer form
     const pend = S.items.filter((i) => i.group_id === 'group_pending' && mine(i)).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
     if (pend.length) {
-      const ps = sec('pending', 'חדשים מהטופס', 'ממתינים לאישור שלך. פותחים, בודקים ומעבירים קבוצה.', pend.length);
+      const ps = sec('pending', 'חדשים מהטופס', 'נרשמו בטופס וממתינים לאישור שלך', pend.length, UICON.pending, '#e8871e');
       const key = (i) => [phoneDigits(i.vals.phone_mkza5fxd || '').slice(-9), String(i.vals.text_mkzbq48j || '')];
       pend.forEach((it) => {
         const [ph, tz] = key(it);
         const dup = S.items.find((o) => o.id !== it.id && o.group_id !== 'group_pending' && ((ph && key(o)[0] === ph) || (tz && key(o)[1] === tz)));
-        const age = daysAgo(it.created_at);
-        const row = h('<div class="mrowc"></div>');
-        row.appendChild(urgentRow(it, `<span class="age${age >= 2 ? ' late' : ''}">${waited(age)}</span> · ${esc(fmtPhone(it.vals.phone_mkza5fxd))}${dup ? ` · <b style="color:var(--danger)">כבר קיים: ${esc(dup.name)}</b>` : ''}`));
-        const ok = h('<button class="btn" title="הסטטוס יהיה בתהליך והלקוח יעבור לקבוצת בתהליך">אישור</button>');
+        const ok = h('<button class="btn uact" title="הסטטוס יהיה בתהליך והלקוח יעבור לקבוצת בתהליך">אישור</button>');
         ok.addEventListener('click', async () => { ok.disabled = true; await setVal(it, 'status', { index: '3' }); renderContent(); });
-        row.appendChild(ok); ps.appendChild(row);
+        ps.appendChild(urgentRow(it, `<span dir="ltr">${esc(fmtPhone(it.vals.phone_mkza5fxd))}</span>${dup ? `<span class="udup">כבר קיים: ${esc(dup.name)}</span>` : ''}`, { age: daysAgo(it.created_at), color: '#e8871e', action: ok }));
       });
     }
     // 1. mentions (always mine)
     const ms = myMentions();
     if (ms.length) {
-      const m = sec('mentions', 'תייגו אותך', 'מ-14 הימים האחרונים. "טופל" מוריד מהרשימה.', ms.length);
+      const m = sec('mentions', 'תייגו אותך', 'מ-14 הימים האחרונים. "טופל" מוריד מהרשימה', ms.length, UICON.mentions, '#8a4fd6');
       ms.forEach((u) => {
         const it = S.items.find((i) => i.id === u.item_id); if (!it) return;
-        const card = h(`<div class="mrowc"><button class="urow" style="border-right-color:#a25ddc"><span class="u1"><b>${esc(it.name)}</b><span class="ud">${esc(authorName(u))} · ${esc(fmtWhen(u.created_at))}</span></span><span class="u2">${esc(plain(u.body).slice(0, 220))}</span></button><button class="btn ghost" data-done>טופל ✓</button></div>`);
-        card.querySelector('.urow').addEventListener('click', () => openPanel(it));
-        card.querySelector('[data-done]').addEventListener('click', async () => {
+        const done = h('<button class="btn ghost uact">טופל ✓</button>');
+        done.addEventListener('click', async () => {
           const { error } = await sb.from('rys_mention_done').insert({ update_id: u.id });
           if (error) return toast('לא נשמר: ' + error.message);
           S.mentionDone.add(String(u.id)); renderContent();
           toast('סומן כטופל', async () => { await sb.from('rys_mention_done').delete().eq('update_id', u.id); S.mentionDone.delete(String(u.id)); renderContent(); });
         });
-        m.appendChild(card);
+        m.appendChild(urgentRow(it, `<span>${esc(authorName(u))}: ${esc(plain(u.body).slice(0, 160))}</span>`, { age: daysAgo(u.created_at), color: '#8a4fd6', action: done }));
       });
     }
     // 2. stuck: customers in open groups (not done, cancelled, incomplete leads or pending)
     const closed = ['group_title', 'group_mm3qrzhe', 'group_mm1qdp4y', 'group_incomplete', 'group_pending'];
     const active = S.groups.map((g) => g.id).filter((id) => !closed.includes(id));
     const waitIdx = ['7', '6', '2']; // these have their own sections below
-    const stuck = S.items.filter((i) => active.includes(i.group_id) && mine(i) && !(i.vals.status && waitIdx.includes(String(i.vals.status.index))) && daysAgo(S.lastAct[i.id] || i.updated_at) >= S.staleDays)
+    const stuck = S.items.filter((i) => active.includes(i.group_id) && mine(i) && !(i.vals.status && waitIdx.includes(String(i.vals.status.index))) && ageOf(i) >= S.staleDays)
       .sort((a, b) => (S.lastAct[a.id] || '').localeCompare(S.lastAct[b.id] || ''));
     if (stuck.length) {
-      const st = sec('stuck', `לא זזו ${S.staleDays} ימים או יותר`, '', stuck.length);
-      stuck.forEach((it) => st.appendChild(urgentRow(it, `<span class="age late">${daysAgo(S.lastAct[it.id] || it.updated_at)} ימים בלי תזוזה</span>`)));
+      const sel = h(`<label class="ustale">מעל <select aria-label="כמה ימים בלי תזוזה">${[3, 7, 14, 30].map((d) => `<option value="${d}" ${d === S.staleDays ? 'selected' : ''}>${d} ימים</option>`).join('')}</select> בלי שינוי או עדכון</label>`);
+      sel.querySelector('select').addEventListener('change', (e) => { S.staleDays = Number(e.target.value); try { localStorage.setItem('rys_stale', S.staleDays); } catch (x) {} renderContent(); });
+      const st = sec('stuck', 'לקוחות שלא זזו', '', stuck.length, UICON.stuck, '#d83a52', sel);
+      stuck.forEach((it) => st.appendChild(urgentRow(it, esc((S.groups.find((g) => g.id === it.group_id) || {}).title || ''), { age: ageOf(it) })));
     }
     // 3. waiting statuses
     const stCol = colOf(S.columns, 'status');
-    if (stCol) ['7', '6', '2'].forEach((idx) => {
-      const label = (stCol.settings.labels || {})[idx]; if (!label) return;
+    if (stCol) waitIdx.forEach((idx) => {
+      const si = statusInfo(stCol, { index: idx }); if (!si.text) return;
       const rows = S.items.filter((i) => mine(i) && i.vals.status && String(i.vals.status.index) === idx).sort((a, b) => (S.lastAct[a.id] || '').localeCompare(S.lastAct[b.id] || ''));
       if (!rows.length) return;
-      const x = sec('st' + idx, esc(label), '', rows.length);
-      rows.forEach((it) => { const n = daysAgo(S.lastAct[it.id] || it.updated_at); x.appendChild(urgentRow(it, `<span class="age${n >= S.staleDays ? ' late' : ''}">${waited(n)}</span>`)); });
+      const color = ({ '7': '#2f7bd8', '6': '#d6336c', '2': '#e8871e' })[idx];
+      const x = sec('st' + idx, esc(si.text), 'לפי הזמן מאז השינוי האחרון', rows.length, UICON.wait, color);
+      rows.forEach((it) => x.appendChild(urgentRow(it, '', { age: ageOf(it), color })));
     });
     // 4. not delivered
     const dl = colOf(S.columns, 'color_mkzan83x');
     if (dl) {
       const rows = S.items.filter((i) => i.group_id !== 'group_mm1qdp4y' && mine(i) && i.vals.color_mkzan83x && String(i.vals.color_mkzan83x.index) === '2');
-      if (rows.length) { const x = sec('deliv', 'טרם סופק', 'לקוחות (לא מבוטלים) שסטטוס האספקה שלהם "טרם סופק".', rows.length); rows.forEach((it) => x.appendChild(urgentRow(it, esc((S.groups.find((g) => g.id === it.group_id) || {}).title || '')))); }
+      if (rows.length) { const x = sec('deliv', 'טרם סופק', 'לקוחות שלא בוטלו ועוד לא קיבלו את המכשיר', rows.length, UICON.deliv, '#d83a52'); rows.forEach((it) => x.appendChild(urgentRow(it, esc((S.groups.find((g) => g.id === it.group_id) || {}).title || ''), { age: ageOf(it) }))); }
     }
     // 5. payments that don't add up
     const bad = S.items.filter(mine).map((i) => [i, payIssue(i)]).filter((x) => x[1]);
-    if (bad.length) { const ps = sec('pay', 'בדיקת תשלומים', 'סכום שורות התשלום לא שווה לעסקה, או שיש תשלום שלא סומן "שולם".', bad.length); bad.forEach(([it, why]) => {
-      const row = h('<div class="okrow"></div>'); row.appendChild(urgentRow(it, `<b style="color:var(--danger)">${esc(why)}</b>`));
-      const ok = h('<button class="btn text">תקין</button>');
+    if (bad.length) { const ps = sec('pay', 'בדיקת תשלומים', 'הסכומים לא מסתדרים עם העסקה, או שתשלום לא סומן "שולם"', bad.length, UICON.pay, '#d83a52'); bad.forEach(([it, why]) => {
+      const ok = h('<button class="btn ghost uact">תקין</button>');
       ok.addEventListener('click', async () => { ok.disabled = true; const before = JSON.parse(JSON.stringify(it.vals)); it.vals = Object.assign({}, it.vals, { _pay_ok: paySig(it) }); const { error } = await sb.from('rys_items').update({ vals: it.vals }).eq('id', it.id); if (error) { it.vals = before; ok.disabled = false; return toast('השמירה נכשלה'); } toast('סומן כתקין'); renderContent(); });
-      row.appendChild(ok); ps.appendChild(row);
+      ps.appendChild(urgentRow(it, `<span class="udup">${esc(why)}</span>`, { action: ok }));
     }); }
 
-    // top: summary, mine/all, stale days; then only the sections that have something
+    // top: greeting, date, mine/all, then a tile per section that jumps to it
     const total = secs.reduce((a, x) => a + x.count, 0);
-    const head = h(`<div class="uhead">
-      <div class="utop"><h1>${total ? (total === 1 ? 'דבר אחד לטפל בו' : `${total} דברים לטפל בהם`) : 'הכל מטופל 🎉'}</h1>
-        <div class="useg" role="group" aria-label="מה להציג"><button data-m="0" aria-pressed="${!S.urgMine}">הכל</button><button data-m="1" aria-pressed="${!!S.urgMine}">שלי</button></div></div>
-      <div class="uchips"></div>
-      <label class="usub ustale">"לא זזו" אחרי <select>${[3, 7, 14, 30].map((d) => `<option value="${d}" ${d === S.staleDays ? 'selected' : ''}>${d} ימים</option>`).join('')}</select></label>
+    const hr = new Date().getHours();
+    const hello = hr < 5 ? 'לילה טוב' : hr < 12 ? 'בוקר טוב' : hr < 17 ? 'צהריים טובים' : hr < 21 ? 'ערב טוב' : 'לילה טוב';
+    const today = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+    const head = h(`<div class="uhero">
+      <div class="uhl"><p class="udate">${esc(today)}</p><h1>${hello}${S.me && S.me.name ? ', ' + esc(S.me.name) : ''}</h1>
+        <p class="usum">${total ? (total === 1 ? 'יש <b>דבר אחד</b> שמחכה לטיפול' : `יש <b>${total} דברים</b> שמחכים לטיפול`) : 'אין כרגע שום דבר שמחכה לך'}</p></div>
+      <div class="useg" role="group" aria-label="מה להציג"><button data-m="0" aria-pressed="${!S.urgMine}">הכל</button><button data-m="1" aria-pressed="${!!S.urgMine}">רק שלי</button></div>
     </div>`);
-    const chips = head.querySelector('.uchips');
-    secs.forEach((x) => { const c = h(`<button class="uchip">${x.title} <b>${x.count}</b></button>`); c.addEventListener('click', () => x.el.scrollIntoView({ behavior: 'smooth', block: 'start' })); chips.appendChild(c); });
-    if (secs.length < 2) chips.remove();
     head.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { S.urgMine = b.dataset.m === '1'; try { localStorage.setItem('rys_urg_mine', S.urgMine ? '1' : ''); } catch (e) {} renderContent(); }));
-    head.querySelector('select').addEventListener('change', (e) => { S.staleDays = Number(e.target.value); try { localStorage.setItem('rys_stale', S.staleDays); } catch (x) {} renderContent(); });
     wrap.appendChild(head);
-    if (!total) wrap.appendChild(h(`<p class="usub">${S.urgMine ? 'אין כרגע משהו פתוח אצלך. אפשר לעבור ל"הכל" ולראות גם את של השותף.' : 'אין לידים שמחכים, תיוגים פתוחים, לקוחות תקועים או תשלומים שלא מסתדרים.'}</p>`));
+    if (secs.length > 1) {
+      const tiles = h('<div class="utiles"></div>');
+      secs.forEach((x) => { const t = h(`<button class="utile"><span class="uic" style="background:${x.color}1f;color:${x.color}">${x.ic}</span><span class="tn">${x.count}</span><span class="tt">${x.title}</span></button>`); t.addEventListener('click', () => x.el.scrollIntoView({ behavior: 'smooth', block: 'start' })); tiles.appendChild(t); });
+      wrap.appendChild(tiles);
+    }
+    if (!total) wrap.appendChild(h(`<div class="uempty">${UICON.done}<h2>הכל מטופל</h2><p>${S.urgMine ? 'אין כרגע משהו פתוח אצלך. ב"הכל" אפשר לראות גם את מה שאצל השותף.' : 'אין לידים שמחכים, תיוגים פתוחים, לקוחות תקועים או תשלומים שלא מסתדרים.'}</p></div>`));
     secs.forEach((x) => wrap.appendChild(x.el));
     return wrap;
   }
