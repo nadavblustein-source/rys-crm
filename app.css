@@ -253,6 +253,20 @@ button.chip{border:0;min-height:32px;font-weight:500}
 .mrowc{display:flex;gap:8px;align-items:flex-start}
 .mrowc .urow{flex:1;min-width:0}
 .mrowc .btn{flex:none;margin-top:4px}
+.uhead{display:flex;flex-direction:column;gap:10px}
+.utop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.utop h1{margin:0;font-size:24px}
+.useg{display:inline-flex;border:1px solid #c6c9d6;border-radius:999px;overflow:hidden;background:#fff}
+.useg button{border:0;background:none;min-height:36px;padding:0 16px;font:inherit;font-size:14px;cursor:pointer;color:var(--muted)}
+.useg button[aria-pressed=true]{background:var(--primary);color:#fff;font-weight:600}
+.uchips{display:flex;gap:8px;flex-wrap:wrap}
+.uchip{border:1px solid var(--line);background:#fff;border-radius:999px;min-height:34px;padding:0 12px;font:inherit;font-size:14px;cursor:pointer}
+.uchip:hover{background:var(--hover)}
+.uchip b{margin-right:4px}
+.ustale{display:flex;gap:8px;align-items:center;margin:0}
+.usec{scroll-margin-top:12px}
+.age{font-weight:500}
+.age.late{color:var(--danger)}
 .usec .empty-state{padding:10px 0;color:var(--muted)}
 @media (max-width:760px){
   .fbar{padding:0 14px}

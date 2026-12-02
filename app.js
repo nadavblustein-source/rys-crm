@@ -18,6 +18,7 @@
     sort: null, filters: {}, updText: {}, lastAct: {}, mentions: [], mentionDone: new Set(), staleDays: 7
   };
   try { S.staleDays = Number(localStorage.getItem('rys_stale')) || 7; } catch (e) {}
+  try { S.urgMine = localStorage.getItem('rys_urg_mine') === '1'; } catch (e) {}
   try { S.collapsed = JSON.parse(localStorage.getItem('rys_collapsed') || '{}'); } catch (e) { S.collapsed = {}; }
 
   /* ---------- helpers ---------- */
@@ -434,6 +435,8 @@
     S.columns.forEach((c) => {
       let t = '';
       if (c.type === 'numbers') { const s = rows.reduce((a, i) => a + (Number(i.vals[c.id]) || 0), 0); t = s ? fmtNum(s) : ''; }
+      // checkboxes: how many are ticked in this group
+      if (c.type === 'checkbox') { const n = rows.filter((i) => i.vals[c.id] === true || i.vals[c.id] === 'true' || (i.vals[c.id] && i.vals[c.id].checked)).length; t = n ? `${n}/${rows.length} ✓` : ''; }
       r.appendChild(h(`<div class="cell num">${esc(t)}</div>`));
     });
     return r;
@@ -1058,70 +1061,95 @@
   }
   function renderUrgent() {
     const wrap = h('<div class="urgent"></div>');
-    const sec = (title, sub, count) => { const x = h(`<section class="usec"><h2>${title} <span class="cnt">${count}</span></h2>${sub ? `<p class="usub">${sub}</p>` : ''}</section>`); wrap.appendChild(x); return x; };
+    const me = S.me && S.me.person_id ? String(S.me.person_id) : null;
+    // "mine": customers I manage, plus customers with no manager
+    const mine = (it) => { if (!S.urgMine || !me) return true; const p = it.vals.person; return !p || !p.length || p.map(String).includes(me); };
+    const waited = (n) => n <= 0 ? 'מהיום' : n === 1 ? 'מחכה יום' : `מחכה ${n} ימים`;
+    const secs = [];
+    const sec = (key, title, sub, count) => { const x = h(`<section class="usec" id="u-${key}"><h2>${title} <span class="cnt">${count}</span></h2>${sub ? `<p class="usub">${sub}</p>` : ''}</section>`); secs.push({ key, title, count, el: x }); return x; };
     // 0. new from the customer form
-    const pend = S.items.filter((i) => i.group_id === 'group_pending');
+    const pend = S.items.filter((i) => i.group_id === 'group_pending' && mine(i)).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
     if (pend.length) {
-      const ps = sec('חדשים מהטופס', 'ממתינים לאישור שלך. פותחים, בודקים ומעבירים קבוצה.', pend.length);
+      const ps = sec('pending', 'חדשים מהטופס', 'ממתינים לאישור שלך. פותחים, בודקים ומעבירים קבוצה.', pend.length);
       const key = (i) => [phoneDigits(i.vals.phone_mkza5fxd || '').slice(-9), String(i.vals.text_mkzbq48j || '')];
       pend.forEach((it) => {
         const [ph, tz] = key(it);
         const dup = S.items.find((o) => o.id !== it.id && o.group_id !== 'group_pending' && ((ph && key(o)[0] === ph) || (tz && key(o)[1] === tz)));
+        const age = daysAgo(it.created_at);
         const row = h('<div class="mrowc"></div>');
-        row.appendChild(urgentRow(it, `${esc(fmtPhone(it.vals.phone_mkza5fxd))}${dup ? ` · <b style="color:var(--danger)">כבר קיים: ${esc(dup.name)}</b>` : ''}`));
+        row.appendChild(urgentRow(it, `<span class="age${age >= 2 ? ' late' : ''}">${waited(age)}</span> · ${esc(fmtPhone(it.vals.phone_mkza5fxd))}${dup ? ` · <b style="color:var(--danger)">כבר קיים: ${esc(dup.name)}</b>` : ''}`));
         const ok = h('<button class="btn" title="הסטטוס יהיה בתהליך והלקוח יעבור לקבוצת בתהליך">אישור</button>');
         ok.addEventListener('click', async () => { ok.disabled = true; await setVal(it, 'status', { index: '3' }); renderContent(); });
         row.appendChild(ok); ps.appendChild(row);
       });
     }
-    // 1. mentions
+    // 1. mentions (always mine)
     const ms = myMentions();
-    const m = sec('תייגו אותך', ms.length ? 'מ-14 הימים האחרונים. "טופל" מוריד מהרשימה.' : '', ms.length);
-    if (!ms.length) m.appendChild(h('<p class="usub">אין תיוגים פתוחים 🎉</p>'));
-    ms.forEach((u) => {
-      const it = S.items.find((i) => i.id === u.item_id); if (!it) return;
-      const card = h(`<div class="mrowc"><button class="urow" style="border-right-color:#a25ddc"><span class="u1"><b>${esc(it.name)}</b><span class="ud">${esc(authorName(u))} · ${esc(fmtWhen(u.created_at))}</span></span><span class="u2">${esc(plain(u.body).slice(0, 220))}</span></button><button class="btn ghost" data-done>טופל ✓</button></div>`);
-      card.querySelector('.urow').addEventListener('click', () => openPanel(it));
-      card.querySelector('[data-done]').addEventListener('click', async () => {
-        const { error } = await sb.from('rys_mention_done').insert({ update_id: u.id });
-        if (error) return toast('לא נשמר: ' + error.message);
-        S.mentionDone.add(String(u.id)); renderContent();
-        toast('סומן כטופל', async () => { await sb.from('rys_mention_done').delete().eq('update_id', u.id); S.mentionDone.delete(String(u.id)); renderContent(); });
+    if (ms.length) {
+      const m = sec('mentions', 'תייגו אותך', 'מ-14 הימים האחרונים. "טופל" מוריד מהרשימה.', ms.length);
+      ms.forEach((u) => {
+        const it = S.items.find((i) => i.id === u.item_id); if (!it) return;
+        const card = h(`<div class="mrowc"><button class="urow" style="border-right-color:#a25ddc"><span class="u1"><b>${esc(it.name)}</b><span class="ud">${esc(authorName(u))} · ${esc(fmtWhen(u.created_at))}</span></span><span class="u2">${esc(plain(u.body).slice(0, 220))}</span></button><button class="btn ghost" data-done>טופל ✓</button></div>`);
+        card.querySelector('.urow').addEventListener('click', () => openPanel(it));
+        card.querySelector('[data-done]').addEventListener('click', async () => {
+          const { error } = await sb.from('rys_mention_done').insert({ update_id: u.id });
+          if (error) return toast('לא נשמר: ' + error.message);
+          S.mentionDone.add(String(u.id)); renderContent();
+          toast('סומן כטופל', async () => { await sb.from('rys_mention_done').delete().eq('update_id', u.id); S.mentionDone.delete(String(u.id)); renderContent(); });
+        });
+        m.appendChild(card);
       });
-      m.appendChild(card);
-    });
-    // 2. stuck
-    const active = ['topics', 'group_mkzreqf8'];
-    const stuck = S.items.filter((i) => active.includes(i.group_id) && daysAgo(S.lastAct[i.id] || i.updated_at) >= S.staleDays)
+    }
+    // 2. stuck: customers in open groups (not done, cancelled, incomplete leads or pending)
+    const closed = ['group_title', 'group_mm3qrzhe', 'group_mm1qdp4y', 'group_incomplete', 'group_pending'];
+    const active = S.groups.map((g) => g.id).filter((id) => !closed.includes(id));
+    const waitIdx = ['7', '6', '2']; // these have their own sections below
+    const stuck = S.items.filter((i) => active.includes(i.group_id) && mine(i) && !(i.vals.status && waitIdx.includes(String(i.vals.status.index))) && daysAgo(S.lastAct[i.id] || i.updated_at) >= S.staleDays)
       .sort((a, b) => (S.lastAct[a.id] || '').localeCompare(S.lastAct[b.id] || ''));
-    const st = sec(`לא זזו ${S.staleDays} ימים או יותר`, '', stuck.length);
-    const sel = h(`<label class="usub" style="display:flex;gap:8px;align-items:center">לקוחות בקליטה ובתהליך שלא היה בהם שינוי או עדכון מעל <select>${[3, 7, 14, 30].map((d) => `<option value="${d}" ${d === S.staleDays ? 'selected' : ''}>${d} ימים</option>`).join('')}</select></label>`);
-    sel.querySelector('select').addEventListener('change', (e) => { S.staleDays = Number(e.target.value); try { localStorage.setItem('rys_stale', S.staleDays); } catch (x) {} renderContent(); });
-    st.appendChild(sel);
-    stuck.forEach((it) => st.appendChild(urgentRow(it, `${daysAgo(S.lastAct[it.id])} ימים בלי תזוזה`)));
+    if (stuck.length) {
+      const st = sec('stuck', `לא זזו ${S.staleDays} ימים או יותר`, '', stuck.length);
+      stuck.forEach((it) => st.appendChild(urgentRow(it, `<span class="age late">${daysAgo(S.lastAct[it.id] || it.updated_at)} ימים בלי תזוזה</span>`)));
+    }
     // 3. waiting statuses
     const stCol = colOf(S.columns, 'status');
     if (stCol) ['7', '6', '2'].forEach((idx) => {
       const label = (stCol.settings.labels || {})[idx]; if (!label) return;
-      const rows = S.items.filter((i) => i.vals.status && String(i.vals.status.index) === idx).sort((a, b) => (S.lastAct[a.id] || '').localeCompare(S.lastAct[b.id] || ''));
+      const rows = S.items.filter((i) => mine(i) && i.vals.status && String(i.vals.status.index) === idx).sort((a, b) => (S.lastAct[a.id] || '').localeCompare(S.lastAct[b.id] || ''));
       if (!rows.length) return;
-      const x = sec(esc(label), '', rows.length);
-      rows.forEach((it) => x.appendChild(urgentRow(it, `${daysAgo(S.lastAct[it.id])} ימים מאז שינוי אחרון`)));
+      const x = sec('st' + idx, esc(label), '', rows.length);
+      rows.forEach((it) => { const n = daysAgo(S.lastAct[it.id] || it.updated_at); x.appendChild(urgentRow(it, `<span class="age${n >= S.staleDays ? ' late' : ''}">${waited(n)}</span>`)); });
     });
     // 4. not delivered
     const dl = colOf(S.columns, 'color_mkzan83x');
     if (dl) {
-      const rows = S.items.filter((i) => i.group_id !== 'group_mm1qdp4y' && i.vals.color_mkzan83x && String(i.vals.color_mkzan83x.index) === '2');
-      if (rows.length) { const x = sec('טרם סופק', 'לקוחות (לא מבוטלים) שסטטוס האספקה שלהם "טרם סופק".', rows.length); rows.forEach((it) => x.appendChild(urgentRow(it, esc((S.groups.find((g) => g.id === it.group_id) || {}).title || '')))); }
+      const rows = S.items.filter((i) => i.group_id !== 'group_mm1qdp4y' && mine(i) && i.vals.color_mkzan83x && String(i.vals.color_mkzan83x.index) === '2');
+      if (rows.length) { const x = sec('deliv', 'טרם סופק', 'לקוחות (לא מבוטלים) שסטטוס האספקה שלהם "טרם סופק".', rows.length); rows.forEach((it) => x.appendChild(urgentRow(it, esc((S.groups.find((g) => g.id === it.group_id) || {}).title || '')))); }
     }
-    // payments that don't add up
-    const bad = S.items.map((i) => [i, payIssue(i)]).filter((x) => x[1]);
-    if (bad.length) { const ps = sec('בדיקת תשלומים', 'סכום שורות התשלום לא שווה לעסקה, או שיש תשלום שלא סומן "שולם".', bad.length); bad.forEach(([it, why]) => {
+    // 5. payments that don't add up
+    const bad = S.items.filter(mine).map((i) => [i, payIssue(i)]).filter((x) => x[1]);
+    if (bad.length) { const ps = sec('pay', 'בדיקת תשלומים', 'סכום שורות התשלום לא שווה לעסקה, או שיש תשלום שלא סומן "שולם".', bad.length); bad.forEach(([it, why]) => {
       const row = h('<div class="okrow"></div>'); row.appendChild(urgentRow(it, `<b style="color:var(--danger)">${esc(why)}</b>`));
       const ok = h('<button class="btn text">תקין</button>');
       ok.addEventListener('click', async () => { ok.disabled = true; const before = JSON.parse(JSON.stringify(it.vals)); it.vals = Object.assign({}, it.vals, { _pay_ok: paySig(it) }); const { error } = await sb.from('rys_items').update({ vals: it.vals }).eq('id', it.id); if (error) { it.vals = before; ok.disabled = false; return toast('השמירה נכשלה'); } toast('סומן כתקין'); renderContent(); });
       row.appendChild(ok); ps.appendChild(row);
     }); }
+
+    // top: summary, mine/all, stale days; then only the sections that have something
+    const total = secs.reduce((a, x) => a + x.count, 0);
+    const head = h(`<div class="uhead">
+      <div class="utop"><h1>${total ? (total === 1 ? 'דבר אחד לטפל בו' : `${total} דברים לטפל בהם`) : 'הכל מטופל 🎉'}</h1>
+        <div class="useg" role="group" aria-label="מה להציג"><button data-m="0" aria-pressed="${!S.urgMine}">הכל</button><button data-m="1" aria-pressed="${!!S.urgMine}">שלי</button></div></div>
+      <div class="uchips"></div>
+      <label class="usub ustale">"לא זזו" אחרי <select>${[3, 7, 14, 30].map((d) => `<option value="${d}" ${d === S.staleDays ? 'selected' : ''}>${d} ימים</option>`).join('')}</select></label>
+    </div>`);
+    const chips = head.querySelector('.uchips');
+    secs.forEach((x) => { const c = h(`<button class="uchip">${x.title} <b>${x.count}</b></button>`); c.addEventListener('click', () => x.el.scrollIntoView({ behavior: 'smooth', block: 'start' })); chips.appendChild(c); });
+    if (secs.length < 2) chips.remove();
+    head.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { S.urgMine = b.dataset.m === '1'; try { localStorage.setItem('rys_urg_mine', S.urgMine ? '1' : ''); } catch (e) {} renderContent(); }));
+    head.querySelector('select').addEventListener('change', (e) => { S.staleDays = Number(e.target.value); try { localStorage.setItem('rys_stale', S.staleDays); } catch (x) {} renderContent(); });
+    wrap.appendChild(head);
+    if (!total) wrap.appendChild(h(`<p class="usub">${S.urgMine ? 'אין כרגע משהו פתוח אצלך. אפשר לעבור ל"הכל" ולראות גם את של השותף.' : 'אין לידים שמחכים, תיוגים פתוחים, לקוחות תקועים או תשלומים שלא מסתדרים.'}</p>`));
+    secs.forEach((x) => wrap.appendChild(x.el));
     return wrap;
   }
 
