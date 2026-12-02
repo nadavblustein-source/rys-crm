@@ -8,6 +8,7 @@ window.RYS_ADMIN = (function () {
     const me = S.me;
     el.innerHTML = '';
     const wrap = h('<div class="admin" style="max-width:980px;display:flex;flex-direction:column;gap:22px;padding-top:16px"></div>');
+    wrap.appendChild(h('<div class="phero"><h1>ניהול והגדרות</h1><p>סיסמה, טופס ללקוחות, גיבוי, ומבנה המערכת.</p></div>'));
     el.appendChild(wrap);
 
     // my password: everyone

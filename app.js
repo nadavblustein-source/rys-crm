@@ -402,8 +402,8 @@
     const cvw = document.querySelector('.colview'); if (cvw) cvw.style.display = S.view === 'table' ? '' : 'none';
     const el = document.getElementById('content');
     el.innerHTML = '';
-    document.getElementById('stats').style.display = ['admin', 'urgent', 'profit'].includes(S.view) ? 'none' : '';
-    document.querySelector('.toolbar').style.display = ['admin', 'urgent', 'profit'].includes(S.view) ? 'none' : '';
+    document.getElementById('stats').style.display = ['admin', 'urgent', 'profit', 'log'].includes(S.view) ? 'none' : '';
+    document.querySelector('.toolbar').style.display = ['admin', 'urgent', 'profit', 'log'].includes(S.view) ? 'none' : '';
     if (S.view === 'admin') window.RYS_ADMIN.render(el, api);
     else if (S.view === 'urgent') el.appendChild(renderUrgent());
     else if (S.view === 'profit') el.appendChild(renderProfit());
@@ -656,7 +656,7 @@
       });
       items.forEach((it) => {
         const pk = statusInfo(colOf(S.columns, 'color_mkzacdbj') || col, it.vals.color_mkzacdbj);
-        const c = h(`<button class="kcard" draggable="true"><b>${esc(it.name)}</b><span class="sub">${esc(pk.text || '')}</span><span class="sub">${S.updCounts[it.id] || 0} עדכונים</span></button>`);
+        const c = h(`<button class="kcard" draggable="true"><b>${esc(it.name)}</b><span class="sub">${esc(pk.text || '')}</span>${S.updCounts[it.id] ? `<span class="sub">${icon.chat} ${S.updCounts[it.id]}</span>` : ''}</button>`);
         c.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', String(it.id)));
         c.addEventListener('click', () => openPanel(it));
         k.appendChild(c);
@@ -977,7 +977,7 @@
 
   /* ---------- change log ---------- */
   function renderChanges() {
-    const wrap = h('<div class="urgent changes"><p class="lead">כל השינויים במערכת, מהחדש לישן. אפשר לבטל שינוי בשדה, בשם, בקבוצה או במחיקה.</p><div class="fchips" role="group" aria-label="סינון לפי משתמש"></div><div class="lbody"><div class="empty-state">טוען...</div></div></div>');
+    const wrap = h('<div class="urgent changes"><div class="phero"><h1>שינויים</h1><p>כל השינויים במערכת, מהחדש לישן. אפשר לבטל שינוי בשדה, בשם, בקבוצה או במחיקה.</p></div><div class="fchips" role="group" aria-label="סינון לפי משתמש"></div><div class="lbody"><div class="empty-state">טוען...</div></div></div>');
     const who = S.logWho || '';
     const chips = wrap.querySelector('.fchips');
     [['', 'כולם']].concat(S.members.map((m) => [m.name, m.name])).forEach(([v, t]) => { const b = h(`<button class="fchip${v === who ? ' on' : ''}" aria-pressed="${v === who}">${esc(t)}</button>`); b.addEventListener('click', () => { S.logWho = v; renderContent(); }); chips.appendChild(b); });
@@ -1024,27 +1024,57 @@
 
   /* ---------- gross profit ---------- */
   function renderProfit() {
-    const PROFIT = 'numeric_mkzbwczt', DATE = 'date4', CANCELED = 'group_mm1qdp4y';
-    const rows = S.items.filter((i) => i.group_id !== CANCELED && i.vals[PROFIT] !== undefined && i.vals[PROFIT] !== '' && !isNaN(Number(i.vals[PROFIT])))
-      .map((i) => ({ it: i, p: Number(i.vals[PROFIT]), m: String(i.vals[DATE] || '').slice(0, 7) }));
+    const PROFIT = 'numeric_mkzbwczt', DEAL = 'numeric_mkzb5nh7', DATE = 'date4', CANCELED = 'group_mm1qdp4y';
+    const num = (v) => (v === undefined || v === null || v === '' || isNaN(Number(v)) ? null : Number(v));
+    const rows = S.items.filter((i) => i.group_id !== CANCELED && num(i.vals[PROFIT]) != null)
+      .map((i) => ({ it: i, p: num(i.vals[PROFIT]), d: num(i.vals[DEAL]) || 0, m: String(i.vals[DATE] || '').slice(0, 7) }));
     const nis = (n) => '₪' + Math.round(n).toLocaleString('he-IL');
-    const sum = (a) => a.reduce((t, r) => t + r.p, 0);
-    const now = new Date(); const ym = (d) => d.toISOString().slice(0, 7);
+    const short = (n) => Math.abs(n) >= 1000 ? '₪' + (Math.round(n / 100) / 10).toLocaleString('he-IL') + 'K' : nis(n);
+    const sum = (a, k) => a.reduce((t, r) => t + r[k || 'p'], 0);
+    const now = new Date(); const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const thisM = ym(now), lastM = ym(new Date(now.getFullYear(), now.getMonth() - 1, 15)), year = String(now.getFullYear());
-    const wrap = h('<div class="profit"></div>');
-    const tiles = [['החודש', rows.filter((r) => r.m === thisM)], ['חודש שעבר', rows.filter((r) => r.m === lastM)], [`שנת ${year}`, rows.filter((r) => r.m.startsWith(year))], ['מההתחלה', rows]];
-    wrap.appendChild(h(`<div class="ptiles">${tiles.map(([t, a]) => `<div class="ptile"><span>${t}</span><b>${nis(sum(a))}</b><small>${a.length} עסקאות</small></div>`).join('')}</div>`));
-    // by month: last 12 months
+    const mname = (m, long) => new Date(m + '-15').toLocaleDateString('he-IL', { month: long ? 'long' : 'short' });
+    const inM = (m) => rows.filter((r) => r.m === m), yr = rows.filter((r) => r.m.startsWith(year));
+    const cur = inM(thisM), prev = inM(lastM);
+    const prevTD = prev.filter((r) => Number(String(r.it.vals[DATE]).slice(8, 10)) <= now.getDate()); // same days last month
+    const delta = (a, b) => { if (!b) return ''; const pc = Math.round(((a - b) / Math.abs(b)) * 100); return `<span class="pdelta ${pc >= 0 ? 'up' : 'down'}">${pc >= 0 ? '▲' : '▼'} ${Math.abs(pc)}%</span>`; };
+    const wrap = h('<div class="profit page"></div>');
+    wrap.appendChild(h(`<div class="phero"><div><h1>רווח</h1><p>רווח גולמי כולל מע״מ, לפי תאריך רכישה. בלי לקוחות שבוטלו.</p></div></div>`));
+    const tile = (label, val, sub, extra, accent) => `<div class="ptile${accent ? ' accent' : ''}"><span class="pl">${label}</span><b>${val}</b><small>${sub}</small>${extra || ''}</div>`;
+    wrap.appendChild(h(`<div class="ptiles">
+      ${tile(`${mname(thisM, true)} (החודש)`, nis(sum(cur)), `${cur.length} עסקאות${prevTD.length || cur.length ? ` · באותם ימים בחודש שעבר: ${nis(sum(prevTD))}` : ''}`, cur.length ? delta(sum(cur), sum(prevTD)) : '', true)}
+      ${tile(mname(lastM, true), nis(sum(prev)), `${prev.length} עסקאות`)}
+      ${tile(`שנת ${year}`, nis(sum(yr)), `${yr.length} עסקאות · מחזור ${short(sum(yr, 'd'))}`)}
+      ${tile('ממוצע לעסקה', yr.length ? nis(sum(yr) / yr.length) : '—', `ב-${year}${sum(yr, 'd') ? ` · ${Math.round((sum(yr) / sum(yr, 'd')) * 100)}% מהמחזור` : ''}`)}
+    </div>`));
+    // chart: last 12 months, profit or turnover
     const months = []; for (let k = 11; k >= 0; k--) months.push(ym(new Date(now.getFullYear(), now.getMonth() - k, 15)));
-    const byM = months.map((m) => ({ m, a: rows.filter((r) => r.m === m) })).map((x) => ({ ...x, v: sum(x.a) }));
-    const max = Math.max(1, ...byM.map((x) => x.v));
-    const mname = (m) => new Date(m + '-15').toLocaleDateString('he-IL', { month: 'short' });
-    const chart = h(`<section class="pcard"><h2>רווח גולמי לפי חודש</h2><div class="bars" role="img" aria-label="רווח גולמי ב-12 החודשים האחרונים">${byM.map((x) => `<div class="bcol" tabindex="0" title="${esc(mname(x.m))} ${x.m.slice(0, 4)}: ${nis(x.v)} · ${x.a.length} עסקאות"><span class="bv">${x.v ? Math.round(x.v / 1000) + 'K' : ''}</span><span class="bar" style="height:${(x.v / max) * 100}%"></span><span class="bl">${esc(mname(x.m))}</span></div>`).join('')}</div></section>`);
+    const metric = S.pMetric || 'p';
+    const byM = months.map((m) => { const a = inM(m); return { m, a, v: metric === 'n' ? a.length : sum(a, metric) }; });
+    const maxV = Math.max(1, ...byM.map((x) => x.v));
+    const step = (() => { const raw = maxV / 4; const pow = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map((f) => f * pow).find((x) => x >= raw); })();
+    const top = step * 4;
+    const fmtV = (v) => metric === 'n' ? String(v) : short(v);
+    const best = byM.reduce((a, x) => (x.v > a.v ? x : a), byM[0]);
+    const chart = h(`<section class="pcard">
+      <div class="pch"><div><h2>לפי חודש</h2><p>12 החודשים האחרונים · השיא: ${esc(mname(best.m, true))} ${best.m.slice(0, 4)} (${fmtV(best.v)})</p></div>
+        <div class="useg" role="group" aria-label="מה להציג"><button data-pm="p">רווח</button><button data-pm="d">מחזור</button><button data-pm="n">עסקאות</button></div></div>
+      <div class="pchart"><div class="pgrid">${[4, 3, 2, 1, 0].map((k) => `<div class="gl"><span>${fmtV(step * k)}</span></div>`).join('')}</div>
+        <div class="bars" role="img" aria-label="גרף לפי חודש">${byM.map((x) => `<div class="bcol${x.m === thisM ? ' now' : ''}" tabindex="0"><span class="tip">${esc(mname(x.m, true))} ${x.m.slice(0, 4)}<br><b>${metric === 'n' ? x.v + ' עסקאות' : nis(x.v)}</b>${metric !== 'n' ? `<br>${x.a.length} עסקאות` : ''}</span><span class="bar" style="height:${(x.v / top) * 100}%"></span><span class="bl">${esc(mname(x.m))}</span></div>`).join('')}</div></div>
+    </section>`);
+    chart.querySelectorAll('[data-pm]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.pm === metric); b.addEventListener('click', () => { S.pMetric = b.dataset.pm; renderContent(); }); });
     wrap.appendChild(chart);
-    // table view of the same numbers
-    const tbl = h(`<details class="pdet"><summary>הצג כטבלה</summary><table class="ptable"><thead><tr><th>חודש</th><th>עסקאות</th><th>רווח גולמי</th></tr></thead><tbody>${byM.slice().reverse().map((x) => `<tr><td>${esc(mname(x.m))} ${x.m.slice(0, 4)}</td><td>${x.a.length}</td><td>${nis(x.v)}</td></tr>`).join('')}</tbody></table></details>`);
-    chart.appendChild(tbl);
-    wrap.appendChild(h(`<p class="usub">לפי "רווח גולמי כולל מע״מ" ו"תאריך רכישה". בלי לקוחות שבוטלו.</p>`));
+    // breakdown by package, this year
+    const pk = colOf(S.columns, 'color_mkzacdbj');
+    const grid2 = h('<div class="pgrid2"></div>');
+    if (pk) {
+      const g = {}; yr.forEach((r) => { const si = statusInfo(pk, r.it.vals.color_mkzacdbj); const k = si.text || 'לא צוין'; (g[k] = g[k] || { n: 0, p: 0, c: si.color || '#c4c4c4' }); g[k].n++; g[k].p += r.p; });
+      const list = Object.entries(g).sort((a, b) => b[1].p - a[1].p); const mx = Math.max(1, ...list.map((x) => x[1].p));
+      grid2.appendChild(h(`<section class="pcard"><div class="pch"><div><h2>לפי דגם</h2><p>שנת ${year}</p></div></div><div class="hlist">${list.map(([k, v]) => `<div class="hrow"><span class="hk"><i style="background:${esc(v.c)}"></i>${esc(k)}</span><span class="hb"><span style="width:${(v.p / mx) * 100}%;background:${esc(v.c)}"></span></span><span class="hv">${nis(v.p)}<small>${v.n} עסקאות</small></span></div>`).join('') || '<p class="usub">אין נתונים</p>'}</div></section>`));
+    }
+    // month table
+    grid2.appendChild(h(`<section class="pcard"><div class="pch"><div><h2>טבלה חודשית</h2><p>12 החודשים האחרונים</p></div></div><div class="tblwrap"><table class="ptable"><thead><tr><th>חודש</th><th>עסקאות</th><th>מחזור</th><th>רווח</th></tr></thead><tbody>${byM.slice().reverse().map((x) => `<tr${x.m === thisM ? ' class="now"' : ''}><td>${esc(mname(x.m, true))} ${x.m.slice(0, 4)}</td><td>${x.a.length}</td><td>${nis(sum(x.a, 'd'))}</td><td><b>${nis(sum(x.a))}</b></td></tr>`).join('')}</tbody></table></div></section>`));
+    wrap.appendChild(grid2);
     return wrap;
   }
 
