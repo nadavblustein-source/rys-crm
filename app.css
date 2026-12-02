@@ -398,3 +398,24 @@ button,a,input,select,textarea,label{touch-action:manipulation}
 .installhint .x{position:absolute;left:6px;top:6px;border:0;background:transparent;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .installhint .x svg{width:18px;height:18px}
 @media (min-width:761px){.installhint{display:none}}
+
+/* 2026-12-02 design pass */
+.stat .m{font-size:13px;color:var(--muted);font-weight:500}
+.colview{flex:none}
+.card .deal{font-weight:700;font-size:15px;color:var(--ink,#1f2030);white-space:nowrap}
+.card .meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px;align-items:center}
+.card .meta:empty{display:none}
+.card .meta svg{width:14px;height:14px;vertical-align:-2px}
+.card .meta .warn{color:var(--danger);font-weight:500}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 16px;margin:12px 0 4px;padding:12px 14px;background:var(--hover);border:0;border-radius:12px;text-align:right;font:inherit;cursor:pointer;width:100%}
+.fact{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fact span{font-size:12px;color:var(--muted)}
+.fact b{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis}
+.fact .sw{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.navbtn.mob{display:none}
+@media (max-width:760px){
+  .colview{display:none !important}
+  .nav .navbtn.mob{display:flex}
+  .fab{display:none}
+  .facts{grid-template-columns:1fr 1fr}
+}

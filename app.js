@@ -19,6 +19,16 @@
   };
   try { S.staleDays = Number(localStorage.getItem('rys_stale')) || 7; } catch (e) {}
   try { S.urgMine = localStorage.getItem('rys_urg_mine') === '1'; } catch (e) {}
+  try { S.colView = localStorage.getItem('rys_colview') || 'all'; } catch (e) { S.colView = 'all'; }
+  // finished groups start folded so the active customers are on top (until the user opens them)
+  const SHUT_BY_DEFAULT = ['group_mm3qrzhe', 'group_mm1qdp4y', 'group_incomplete'];
+  const isShut = (gid) => (gid in S.collapsed ? !!S.collapsed[gid] : SHUT_BY_DEFAULT.includes(gid));
+  // desktop column views: fewer columns for a specific job
+  const COL_VIEWS = {
+    sales: ['phone_mkza5fxd', 'status', 'color_mkzan83x', 'person', 'date4', 'color_mkzacdbj', 'color_mkzbscf7', 'color_mkzbejpk', 'text_mkzataf7', 'long_textycnewz3l'],
+    money: ['status', 'person', 'date4', 'numeric_mkzb5nh7', 'numeric_mkzbwczt', 'color_mkzdqyqy', 'color_mkzas8qy', 'color_mm839b3d']
+  };
+  const viewCols = () => { const ids = COL_VIEWS[S.colView]; if (!ids) return S.columns; return S.columns.filter((c) => ids.includes(c.id) || (S.colView === 'money' && c.type === 'checkbox')); };
   try { S.collapsed = JSON.parse(localStorage.getItem('rys_collapsed') || '{}'); } catch (e) { S.collapsed = {}; }
 
   /* ---------- helpers ---------- */
@@ -56,6 +66,7 @@
   };
   const fmtDate = (d) => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-'); return dd && m ? `${dd}/${m}/${y.slice(2)}` : String(d); };
   const fmtWhen = (ts) => { const d = new Date(ts); return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); };
+  const fmtMoney = (n) => '₪' + Math.round(n).toLocaleString('he-IL');
   const fmtNum = (n) => (n === null || n === undefined || n === '') ? '' : (isNaN(Number(n)) ? String(n) : Number(n).toLocaleString('he-IL'));
   const initials = (n) => (n || '?').trim().charAt(0).toUpperCase();
   const ink = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#fff'; const n = parseInt(m[1], 16); const lum = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; const L = 0.2126 * lum(n >> 16) + 0.7152 * lum((n >> 8) & 255) + 0.0722 * lum(n & 255); return L > 0.28 ? '#1f2030' : '#fff'; };
@@ -226,6 +237,7 @@
         <button class="navbtn rare" data-view="log" aria-label="שינויים">${icon.history}</button>
         <button class="navbtn rare bottom" data-view="admin" aria-label="ניהול והגדרות">${icon.gear}</button>
         <button class="navbtn rare" data-act="logout" aria-label="התנתקות">${icon.logout}</button>
+        <button class="navbtn mob ask" data-act="ask" aria-label="אלוהים">${icon.spark}<span class="nl">אלוהים</span></button>
         <button class="navbtn more" data-act="more" aria-label="עוד" aria-haspopup="true">${icon.more}<span class="nl">עוד</span></button>
       </nav>
       <div class="main">
@@ -243,6 +255,7 @@
         <div class="stats" id="stats"></div>
         <div class="toolbar">
           <button class="btn" data-act="new">${icon.plus} לקוח חדש</button>
+          <div class="useg colview" role="group" aria-label="אילו עמודות להציג"><button data-cv="all">הכל</button><button data-cv="sales">מכירות</button><button data-cv="money">כספים</button></div>
           <label class="search">${icon.search}<span class="sr">חיפוש</span><input id="q" type="search" placeholder="חיפוש לפי שם, טלפון, ת״ז, מייל"></label>
         </div>
         <div class="fbar" id="fbar"></div>
@@ -257,6 +270,7 @@
     shell.querySelector('[data-act=more]').addEventListener('click', openMore);
     shell.querySelector('[data-act=new]').addEventListener('click', () => newItem(S.groups[0].id, 'לקוח חדש', true));
     shell.querySelectorAll('[data-act=ask]').forEach((b) => b.addEventListener('click', openAsk));
+    shell.querySelectorAll('[data-cv]').forEach((b) => b.addEventListener('click', () => { S.colView = b.dataset.cv; try { localStorage.setItem('rys_colview', S.colView); } catch (e) {} renderContent(); }));
     const q = shell.querySelector('#q');
     q.value = S.search;
     q.addEventListener('input', () => { S.search = q.value.trim().toLowerCase(); if (S.search && !['table', 'kanban'].includes(S.view)) S.view = 'table'; renderContent(); });
@@ -369,8 +383,9 @@
     document.getElementById('total').textContent = `${S.items.length} לקוחות`;
     el.innerHTML = '';
     S.groups.forEach((g) => {
-      const n = S.items.filter((i) => i.group_id === g.id).length;
-      const b = h(`<button class="stat" aria-pressed="${S.groupFilter === g.id}"><span class="t"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.title)}</span><span class="n">${n}</span></button>`);
+      const gi = S.items.filter((i) => i.group_id === g.id), n = gi.length;
+      const sum = gi.reduce((a, i) => a + (Number(i.vals.numeric_mkzb5nh7) || 0), 0);
+      const b = h(`<button class="stat" aria-pressed="${S.groupFilter === g.id}"><span class="t"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.title)}</span><span class="n">${n}</span>${sum ? `<span class="m">${fmtMoney(sum)}</span>` : ''}</button>`);
       b.addEventListener('click', () => { S.groupFilter = S.groupFilter === g.id ? null : g.id; renderContent(); });
       el.appendChild(b);
     });
@@ -383,6 +398,8 @@
     });
     const mb = document.querySelector('[data-act=more]'); if (mb) mb.setAttribute('aria-current', ['kanban', 'log', 'admin'].includes(S.view));
     renderStats(); renderFbar(); renderBadge();
+    document.querySelectorAll('[data-cv]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cv === S.colView));
+    const cvw = document.querySelector('.colview'); if (cvw) cvw.style.display = S.view === 'table' ? '' : 'none';
     const el = document.getElementById('content');
     el.innerHTML = '';
     document.getElementById('stats').style.display = ['admin', 'urgent', 'profit'].includes(S.view) ? 'none' : '';
@@ -401,11 +418,12 @@
   function renderTable() {
     const wrap = h('<div class="board-table"></div>');
     const list = filtered();
-    const tpl = gridCols(S.columns, 280);
+    const cols = viewCols();
+    const tpl = gridCols(cols, 280);
     S.groups.forEach((g) => {
       const rows = list.filter((i) => i.group_id === g.id);
       if ((S.search || S.groupFilter || Object.keys(S.filters).length) && !rows.length) return;
-      const collapsed = !!S.collapsed[g.id] && !S.search;
+      const collapsed = isShut(g.id) && !S.search;
       const sec = h(`<section class="group">
         <div class="ghead"><button class="toggle" aria-expanded="${!collapsed}" style="color:${darken(g.color)}">${collapsed ? icon.chevL : icon.chev}${esc(g.title)} <span class="count">${rows.length} לקוחות</span></button></div>
       </section>`);
@@ -415,13 +433,13 @@
         const hcell = (c) => { const id = c ? c.id : 'name'; const on = S.filters[id] || (S.sort && S.sort.col === id); const b = h(`<button class="hbtn ${on ? 'on' : ''}" title="מיון וסינון">${esc(c ? c.title : S.nameTitle)}${S.sort && S.sort.col === id ? (S.sort.dir > 0 ? ' ↑' : ' ↓') : ''}${S.filters[id] ? ' ' + icon.filter : ''}</button>`); b.addEventListener('click', (e) => colMenu(e.currentTarget, c)); const d = h(`<div class="cell ${c ? '' : 'name'}"></div>`); d.appendChild(b); return d; };
         const head = h(`<div class="row head" style="grid-template-columns:${tpl}"></div>`);
         head.appendChild(hcell(null));
-        S.columns.forEach((c) => head.appendChild(hcell(c)));
+        cols.forEach((c) => head.appendChild(hcell(c)));
         box.appendChild(head);
-        rows.forEach((it) => box.appendChild(renderRow(it, S.columns, tpl)));
+        rows.forEach((it) => box.appendChild(renderRow(it, cols, tpl)));
         const add = h(`<div class="addrow"><label class="sr" for="add-${g.id}">הוספת לקוח לקבוצה ${esc(g.title)}</label><input id="add-${g.id}" placeholder="+ הוספת לקוח"></div>`);
         add.querySelector('input').addEventListener('keydown', async (e) => { if (e.key === 'Enter' && e.target.value.trim()) { const v = e.target.value.trim(); e.target.value = ''; await newItem(g.id, v, false); } });
         box.appendChild(add);
-        box.appendChild(renderSumRow(rows, tpl));
+        box.appendChild(renderSumRow(rows, tpl, cols));
         sec.appendChild(box);
       }
       wrap.appendChild(sec);
@@ -430,9 +448,9 @@
     return wrap;
   }
 
-  function renderSumRow(rows, tpl) {
+  function renderSumRow(rows, tpl, cols) {
     const r = h(`<div class="row sumrow" style="grid-template-columns:${tpl}"><div class="cell name"></div></div>`);
-    S.columns.forEach((c) => {
+    (cols || S.columns).forEach((c) => {
       let t = '';
       if (c.type === 'numbers') { const s = rows.reduce((a, i) => a + (Number(i.vals[c.id]) || 0), 0); t = s ? fmtNum(s) : ''; }
       // checkboxes: how many are ticked in this group
@@ -593,7 +611,7 @@
     S.groups.forEach((g) => {
       const rows = list.filter((i) => i.group_id === g.id);
       if (!rows.length) return;
-      const collapsed = !!S.collapsed[g.id] && !S.search;
+      const collapsed = isShut(g.id) && !S.search;
       const gh = h(`<button class="cghead${collapsed ? ' shut' : ''}" aria-expanded="${!collapsed}" style="color:${darken(g.color)}">${icon.chev}<span>${esc(g.title)}</span><span class="count">${rows.length}</span></button>`);
       gh.addEventListener('click', () => { S.collapsed[g.id] = !collapsed; try { localStorage.setItem('rys_collapsed', JSON.stringify(S.collapsed)); } catch (e) {} renderContent(); });
       wrap.appendChild(gh);
@@ -602,9 +620,12 @@
         const st = stCol ? statusInfo(stCol, it.vals[stCol.id]) : {};
         const pk = pkgCol ? statusInfo(pkgCol, it.vals[pkgCol.id]) : {};
         const ph = it.vals.phone_mkza5fxd || '';
+        const clCol = colOf(S.columns, 'color_mkzbscf7'); const cl = clCol ? statusInfo(clCol, it.vals.color_mkzbscf7) : {};
+        const deal = Number(it.vals.numeric_mkzb5nh7) || 0, nu = S.updCounts[it.id] || 0, pi = payIssue(it);
         const c = h(`<div class="card" style="border-right-color:${esc(g.color)}">
-          <button class="r1 open"><b>${esc(it.name)}</b><span style="color:#0b63c7;font-size:13px">${S.updCounts[it.id] || 0} עדכונים</span></button>
-          <span class="chips">${stCol ? `<button class="chip ${st.text ? '' : 'emptychip'}" data-st style="${st.text ? `background:${esc(st.color)};color:${ink(st.color)}` : ''}" aria-label="סטטוס: ${esc(st.text || 'ריק')}, לשינוי">${esc(st.text || '+ סטטוס')}</button>` : ''}${pk.text ? `<span class="chip" style="background:${esc(pk.color)};color:${ink(pk.color)}">${esc(pk.text)}</span>` : ''}</span>
+          <button class="r1 open"><b>${esc(it.name)}</b>${deal ? `<span class="deal">${fmtMoney(deal)}</span>` : ''}</button>
+          <span class="chips">${stCol ? `<button class="chip ${st.text ? '' : 'emptychip'}" data-st style="${st.text ? `background:${esc(st.color)};color:${ink(st.color)}` : ''}" aria-label="סטטוס: ${esc(st.text || 'ריק')}, לשינוי">${esc(st.text || '+ סטטוס')}</button>` : ''}${pk.text ? `<span class="chip" style="background:${esc(pk.color)};color:${ink(pk.color)}">${esc(pk.text)}</span>` : ''}${cl.text ? `<span class="chip" style="background:${esc(cl.color)};color:${ink(cl.color)}">${esc(cl.text)}</span>` : ''}</span>
+          <span class="meta">${it.vals.date4 ? `<span>נרכש ${esc(fmtDate(it.vals.date4))}</span>` : ''}${nu ? `<span>${icon.chat} ${nu}</span>` : ''}${pi ? `<span class="warn">₪! ${esc(pi)}</span>` : ''}</span>
           ${ph ? `<span class="phrow"><span class="ph" dir="ltr">${esc(fmtPhone(ph))}</span><a class="iconlink" href="${esc(telUrl(ph))}" aria-label="חיוג">${icon.phone}</a><a class="iconlink wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener" aria-label="וואטסאפ">${icon.wa}</a></span>` : ''}
         </div>`);
         c.querySelector('.open').addEventListener('click', () => openPanel(it));
@@ -714,10 +735,17 @@
       psum.appendChild(b);
     });
     const ph = it.vals.phone_mkza5fxd;
-    const qa = h(`<div class="quick">${ph ? `<a class="qbtn wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener">${icon.wa}<span>וואטסאפ</span></a><a class="qbtn" href="${esc(telUrl(ph))}">${icon.phone}<span>חיוג</span></a>` : ''}<button class="qbtn" data-q="upd">${icon.chat}<span>עדכון</span></button><button class="qbtn" data-q="pay">₪<span>תשלומים</span></button></div>`);
-    qa.querySelector('[data-q=upd]').addEventListener('click', () => { S.panelTab = 'updates'; renderPanel(); const t = document.querySelector('.panel textarea'); if (t) t.focus(); });
-    qa.querySelector('[data-q=pay]').addEventListener('click', () => { S.panelTab = 'subs'; renderPanel(); });
-    head.insertBefore(qa, head.querySelector('.tabs'));
+    const qa = h(`<div class="quick">${ph ? `<a class="qbtn wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener">${icon.wa}<span>וואטסאפ</span></a><a class="qbtn" href="${esc(telUrl(ph))}">${icon.phone}<span>חיוג</span></a>` : ''}</div>`);
+    if (ph) head.insertBefore(qa, head.querySelector('.tabs'));
+    // the key facts at a glance, without opening "פרטים"
+    const fact = (label, val) => val ? `<div class="fact"><span>${esc(label)}</span><b>${val}</b></div>` : '';
+    const sinfo = (cid) => { const c = colOf(S.columns, cid); const si = c ? statusInfo(c, it.vals[cid]) : {}; return si.text ? `<i class="sw" style="background:${esc(si.color)}"></i>${esc(si.text)}` : ''; };
+    const dealV = it.vals.numeric_mkzb5nh7, profV = it.vals.numeric_mkzbwczt;
+    const pIss = payIssue(it), payRows = subs.filter((x) => nisNum(x.vals.text_mm2tdf23) != null);
+    const payTxt = pIss ? `<span style="color:var(--danger)">${esc(pIss)}</span>` : payRows.length ? '<span style="color:#00854d">הכל שולם ✓</span>' : '';
+    const facts = fact('עסקה', dealV != null && dealV !== '' ? fmtMoney(Number(dealV)) : '') + fact('רווח', profV != null && profV !== '' ? fmtMoney(Number(profV)) : '') + fact('תשלומים', payTxt)
+      + fact('צבע', sinfo('color_mkzbscf7')) + fact('אספקה', sinfo('color_mkzbejpk')) + fact('תאריך רכישה', it.vals.date4 ? esc(fmtDate(it.vals.date4)) : '') + fact('מנהל לקוח', esc(cellText(colOf(S.columns, 'person') || { type: 'people' }, it.vals.person)));
+    if (facts) { const fx = h(`<button class="facts" title="לפרטים המלאים">${facts}</button>`); fx.addEventListener('click', () => { S.panelTab = 'details'; renderPanel(); }); head.insertBefore(fx, head.querySelector('.tabs')); }
     if (ph) psum.appendChild(h(`<span class="phrow"><span class="ph" dir="ltr">${esc(fmtPhone(ph))}</span><a class="iconlink" href="${esc(telUrl(ph))}" aria-label="חיוג">${icon.phone}</a><a class="iconlink wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener" aria-label="וואטסאפ">${icon.wa}</a></span>`));
     head.querySelectorAll('[data-tab]').forEach((b) => { b.setAttribute('aria-selected', b.dataset.tab === S.panelTab); b.addEventListener('click', () => { S.panelTab = b.dataset.tab; renderPanel(); }); });
     p.appendChild(head);
