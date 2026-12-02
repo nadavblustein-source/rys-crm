@@ -273,6 +273,7 @@
     shell.querySelectorAll('[data-cv]').forEach((b) => b.addEventListener('click', () => { S.colView = b.dataset.cv; try { localStorage.setItem('rys_colview', S.colView); } catch (e) {} renderContent(); }));
     const q = shell.querySelector('#q');
     q.value = S.search;
+    if (window.matchMedia('(max-width:760px)').matches) q.placeholder = 'חיפוש לקוח';
     q.addEventListener('input', () => { S.search = q.value.trim().toLowerCase(); if (S.search && !['table', 'kanban'].includes(S.view)) S.view = 'table'; renderContent(); });
     renderContent();
   }
