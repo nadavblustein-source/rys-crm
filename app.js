@@ -626,8 +626,8 @@
         const c = h(`<div class="card" style="border-right-color:${esc(g.color)}">
           <button class="r1 open"><b>${esc(it.name)}</b>${deal ? `<span class="deal">${fmtMoney(deal)}</span>` : ''}</button>
           <span class="chips">${stCol ? `<button class="chip ${st.text ? '' : 'emptychip'}" data-st style="${st.text ? `background:${esc(st.color)};color:${ink(st.color)}` : ''}" aria-label="סטטוס: ${esc(st.text || 'ריק')}, לשינוי">${esc(st.text || '+ סטטוס')}</button>` : ''}${pk.text ? `<span class="chip" style="background:${esc(pk.color)};color:${ink(pk.color)}">${esc(pk.text)}</span>` : ''}${cl.text ? `<span class="chip" style="background:${esc(cl.color)};color:${ink(cl.color)}">${esc(cl.text)}</span>` : ''}</span>
-          <span class="meta">${it.vals.date4 ? `<span>נרכש ${esc(fmtDate(it.vals.date4))}</span>` : ''}${nu ? `<span>${icon.chat} ${nu}</span>` : ''}${pi ? `<span class="warn">₪! ${esc(pi)}</span>` : ''}</span>
-          ${ph ? `<span class="phrow"><span class="ph" dir="ltr">${esc(fmtPhone(ph))}</span><a class="iconlink" href="${esc(telUrl(ph))}" aria-label="חיוג">${icon.phone}</a><a class="iconlink wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener" aria-label="וואטסאפ">${icon.wa}</a></span>` : ''}
+          <span class="cfoot"><span class="meta">${it.vals.date4 ? `<span>נרכש ${esc(fmtDate(it.vals.date4))}</span>` : ''}${nu ? `<span>${icon.chat} ${nu}</span>` : ''}${pi ? `<span class="warn">₪! ${esc(pi)}</span>` : ''}</span>
+          ${ph ? `<span class="phrow"><span class="ph" dir="ltr">${esc(fmtPhone(ph))}</span><a class="iconlink" href="${esc(telUrl(ph))}" aria-label="חיוג ${esc(fmtPhone(ph))}">${icon.phone}</a><a class="iconlink wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener" aria-label="וואטסאפ">${icon.wa}</a></span>` : ''}</span>
         </div>`);
         c.querySelector('.open').addEventListener('click', () => openPanel(it));
         const sb2 = c.querySelector('[data-st]');

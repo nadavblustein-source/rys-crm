@@ -562,3 +562,80 @@ button,a,input,select,textarea,label{touch-action:manipulation}
   .toolbar .search{flex:1 1 auto;min-width:0}
   .toolbar [data-act=new]{flex:none;padding:0 14px}
 }
+
+/* 2026-12-13 phone pass: denser cards, one-line group strip, compact "מה דחוף", calmer item panel */
+.cfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cfoot .meta{flex:1;min-width:0}
+@media (max-width:760px){
+  .top{padding:10px 16px 8px}
+  .top h1{font-size:18px;gap:8px}
+  .top h1 small{font-size:13px}
+  /* group strip: slim pills that scroll sideways, edge to edge */
+  .stats{padding:10px 16px 2px;gap:8px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .stats::-webkit-scrollbar{display:none}
+  .stat{min-width:0;flex:none;padding:8px 12px;border-radius:12px;gap:0;scroll-snap-align:start;display:grid;grid-template-columns:auto auto;grid-template-areas:"t t" "n m";column-gap:8px;align-items:baseline}
+  .stat .t{grid-area:t;white-space:nowrap;font-size:12px;gap:6px}
+  .stat .dot{width:8px;height:8px}
+  .stat .n{grid-area:n;font-size:19px;line-height:1.2}
+  .stat .m{grid-area:m;font-size:12px}
+  .stat[aria-pressed=true]{outline:0;border-color:var(--primary);background:#eaf2fd}
+  .toolbar{padding:10px 16px 4px;gap:8px}
+  .toolbar .search,.toolbar [data-act=new]{min-height:44px}
+  .cghead{min-height:44px;margin:4px 0 2px;font-size:16px}
+  /* customer cards */
+  .card{padding:12px 14px 10px;gap:7px;border-radius:14px;border-right-width:4px;margin-bottom:8px;box-shadow:0 1px 2px rgba(20,24,40,.05)}
+  .card .r1 b{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .card .deal{font-size:15px}
+  .card .chips{gap:5px}
+  .card .chip{font-size:12px;padding:3px 9px;border-radius:999px;line-height:1.5}
+  .card button.chip{min-height:28px}
+  .card .chip.emptychip{padding:2px 9px;font-size:12px}
+  .card .meta{gap:10px;font-size:12px;row-gap:2px}
+  .card .phrow{gap:6px;margin-inline-start:auto}
+  .card .phrow .ph{display:none}
+  .card .phrow .iconlink{width:38px;height:38px;border-radius:999px;background:#eef4fd;color:var(--primary);display:inline-flex;align-items:center;justify-content:center}
+  .card .phrow .iconlink.wa{background:#e7f6ee;color:#1f9d55}
+  .card .phrow .iconlink svg{width:18px;height:18px}
+  /* מה דחוף */
+  .uhero h1{font-size:22px}
+  .usum{font-size:15px}
+  /* section shortcuts: one slim strip that scrolls sideways, like the group strip on לקוחות */
+  .utiles{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px;scroll-snap-type:x proximity}
+  .utiles::-webkit-scrollbar{display:none}
+  .utile{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px 8px 14px;border-radius:999px;scroll-snap-align:start}
+  .utile .uic{width:28px;height:28px;border-radius:999px}
+  .utile .uic svg{width:15px;height:15px}
+  .utile .tn{font-size:17px}
+  .utile .tt{font-size:13px;color:var(--ink);white-space:nowrap}
+  .usec2{border-radius:14px}
+  .usec2>header{padding:12px 14px;gap:10px}
+  .usec2>header .uic{width:34px;height:34px}
+  .uht h2{font-size:16px}
+  .urow2{padding:0 12px;flex-wrap:nowrap;gap:8px}
+  .urow2 .uact{margin:0;min-height:34px;padding:0 12px;font-size:13px}
+  .umain{gap:10px;padding:12px 0;align-items:flex-start}
+  .uav{width:34px;height:34px;font-size:14px}
+  .un{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ume{font-size:12px;gap:8px}
+  .ulu{font-size:12px}
+  .ulu>span{-webkit-line-clamp:1}
+  .upill{font-size:11px;padding:2px 8px;margin-top:2px}
+  /* item panel */
+  /* the whole card scrolls as one page, only the title row stays on top, so updates get the screen */
+  .panel{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:block}
+  .panel header{position:static;padding:0 14px}
+  .panel .ptitle{position:sticky;top:0;z-index:3;background:#fff;padding:max(8px,env(safe-area-inset-top)) 0 6px;margin:0 -2px}
+  .panel .pbody{overflow:visible;padding:14px 14px calc(40px + env(safe-area-inset-bottom))}
+  .panel .psum .phrow{display:none}
+  .panel .ptitle input{font-size:20px}
+  .psum{gap:6px;padding:2px 0 8px}
+  .psum .chip{font-size:13px;padding:3px 10px;border-radius:999px}
+  .psum button.chip{min-height:30px}
+  .quick{grid-template-columns:1fr 1fr;margin:6px 0 2px}
+  .qbtn{flex-direction:row;min-height:44px;gap:8px;font-size:14px;font-weight:500}
+  .qbtn svg{width:18px;height:18px}
+  .facts{margin:8px 0 2px;padding:10px 12px;gap:8px 12px}
+  .panel .tabs{overflow-x:auto;scrollbar-width:none;margin-top:4px;gap:0}
+  .panel .tabs::-webkit-scrollbar{display:none}
+  .panel .tab{white-space:nowrap;padding:10px 12px;font-size:14px;flex:1}
+}
