@@ -64,7 +64,7 @@
 (function () {
   const C = window.RYS_CONFIG;
   const rpc = (fn, body) => fetch(`${C.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
-  const HIDE = { color_mkzbejpk: ['3'] }; // no pickup from Herzliya
+  const HIDE = {}; // inactive options are already left out by rys_form_options
   // colour keys allowed per package key (color_mkzacdbj -> color_mkzbscf7); 'אחר' / none = all
   const P17PRO = ['0', '1', '2'], P17 = ['3', '4', '6', '7'], P18PRO = ['8', '9', '10', '2'];
   const COLORS = { 0: P17PRO, 1: P17PRO, 2: P17PRO, 3: P17PRO, 4: P17, 110: P17, 6: P18PRO, 7: P18PRO, 8: P18PRO, 9: P18PRO };
@@ -83,6 +83,7 @@
       const sel = f.elements[id]; if (!sel) return;
       const t = document.querySelector(`[data-t="${id}"]`); if (t && c.title) t.textContent = c.title;
       let opts = Object.entries(c.labels || {}).filter(([k, v]) => v && !(HIDE[id] || []).includes(k)).map(([k, v]) => [k, id === 'color_mkzacdbj' ? model(v) : v]);
+      if (id === 'color_mkzbejpk' && c.order) opts.sort((a, b) => (c.order[a[0]] ?? 999) - (c.order[b[0]] ?? 999));
       if (id === 'color_mkzacdbj') opts.sort((a, b) => (a[1] === 'Other') - (b[1] === 'Other') || a[1].localeCompare(b[1], 'en', { numeric: true }));
       if (id === 'color_mkzbscf7') { colorOpts = opts; return; }
       opts.forEach(([k, v]) => { const op = document.createElement('option'); op.value = k; op.textContent = /[a-z]/i.test(v) ? '\u2066' + v + '\u2069' : v; sel.appendChild(op); });
