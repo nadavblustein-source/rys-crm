@@ -444,7 +444,7 @@
   }
 
   /* ---------- table ---------- */
-  const colWidth = (c) => c.width || ({ status: 150, people: 110, date: 110, numbers: 120, checkbox: 90, long_text: 220, email: 200, phone: 140 }[c.type] || 150);
+  const colWidth = (c) => c.width || ({ status: 150, people: 110, date: 110, numbers: 120, checkbox: 90, long_text: 220, email: 200, phone: 175 }[c.type] || 150);
   const gridCols = (cols, nameW) => `${nameW}px ` + cols.map((c) => colWidth(c) + 'px').join(' ');
 
   function renderTable() {
