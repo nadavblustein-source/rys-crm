@@ -712,7 +712,12 @@
     const g = S.groups.find((x) => x.id === it.group_id) || {};
     const subs = S.subitems.filter((s) => s.parent_item_id === it.id);
     p.setAttribute('aria-label', it.name);
+    // keep the scroll position when the card is redrawn after a save, so the screen doesn't jump
+    const keepItem = p.dataset.item === String(it.id) && p.dataset.tab === S.panelTab;
+    const scrollers = keepItem ? [p, p.querySelector('.pbody'), p.querySelector('.subtbl')].map((el) => (el ? [el.className, el.scrollTop, el.scrollLeft] : null)) : [];
+    p.dataset.item = it.id; p.dataset.tab = S.panelTab;
     p.innerHTML = '';
+    if (keepItem) requestAnimationFrame(() => scrollers.forEach((x) => { if (!x) return; const el = x[0] === p.className ? p : p.querySelector('.' + x[0].split(' ')[0]); if (el) { el.scrollTop = x[1]; el.scrollLeft = x[2]; } }));
     const head = h(`<header>
       <div class="ptitle"><button class="iconbtn" data-act="close" aria-label="סגירה">${icon.close}</button><label class="sr" for="pname">שם הלקוח</label><input id="pname"><button class="iconbtn" data-act="del" aria-label="מחיקת לקוח">${icon.trash}</button></div>
       <div class="psum"><button class="btn text" data-act="group" style="color:${darken(g.color)}">● ${esc(g.title || '')}</button></div>
@@ -756,7 +761,7 @@
     else if (S.panelTab === 'details') renderDetails(body, it);
     else if (S.panelTab === 'subs') renderSubs(body, it);
     else renderLog(body, it);
-    if (!p.contains(document.activeElement)) head.querySelector('[data-act=close]').focus();
+    if (!p.contains(document.activeElement)) head.querySelector('[data-act=close]').focus({ preventScroll: true });
   }
 
   function renderDetails(body, it) {
