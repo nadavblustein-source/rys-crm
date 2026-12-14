@@ -173,7 +173,38 @@
     if (moved && !quiet) { const g = S.groups.find((x) => x.id === data.group_id); if (g) toast(`עבר לקבוצה "${g.title}"`); }
     return data;
   }
+  // before a customer is marked done: list what is still open (payments, delivery, invoices)
+  function doneGaps(item) {
+    const out = [];
+    const rows = S.subitems.filter((x) => x.parent_item_id === item.id && nisNum(x.vals.text_mm2tdf23) != null);
+    const unpaid = rows.filter((x) => String((x.vals.status || {}).index) !== '1');
+    if (unpaid.length) out.push(unpaid.length === 1 ? `תשלום אחד לא סומן "שולם" (${esc(unpaid[0].name)})` : `${unpaid.length} תשלומים לא סומנו "שולם"`);
+    const total = rows.reduce((a, x) => a + nisNum(x.vals.text_mm2tdf23), 0), deal = nisNum(item.vals.numeric_mkzb5nh7);
+    if (rows.length && deal != null && Math.abs(total - deal) > 0.5 && !(item.vals._pay_ok && item.vals._pay_ok === paySig(item))) out.push(`סכום התשלומים ${fmtMoney(total)} לא שווה לעסקה ${fmtMoney(deal)}`);
+    if (!rows.length) out.push('אין שורות תשלום עם סכום');
+    const dl = item.vals.color_mkzan83x;
+    if (!dl || String(dl.index) !== '1') out.push('האספקה לא סומנה "סופק"');
+    const noInv = rows.filter((x) => String((x.vals.color_mkzca8y4 || {}).index) !== '1');
+    if (noInv.length) out.push(noInv.length === 1 ? `חשבונית לא סומנה "יצאה" (${esc(noInv[0].name)})` : `${noInv.length} שורות שהחשבונית בהן לא סומנה "יצאה"`);
+    return out;
+  }
+  function askDone(item, gaps) {
+    return new Promise((resolve) => {
+      const sc = h('<div class="scrim" style="z-index:80"></div>');
+      const d = h(`<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgt"><h2 id="dlgt">לסמן את ${esc(item.name)} כהושלם?</h2><p>עוד לא הכל סגור אצל הלקוח הזה:</p><ul>${gaps.map((g) => `<li>${g}</li>`).join('')}</ul><div class="dact"><button class="btn ghost" data-no>ביטול</button><button class="btn" data-yes>לסמן בכל זאת</button></div></div>`);
+      const close = (v) => { sc.remove(); d.remove(); resolve(v); };
+      sc.addEventListener('click', () => close(false));
+      d.querySelector('[data-no]').addEventListener('click', () => close(false));
+      d.querySelector('[data-yes]').addEventListener('click', () => close(true));
+      d.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(false); });
+      document.body.append(sc, d); d.querySelector('[data-no]').focus();
+    });
+  }
   async function setVal(item, colId, value) {
+    if (colId === C.statusColumn && item.board_id === C.boardId && value && ['1', '8'].includes(String(value.index)) && !(item.vals.status && ['1', '8'].includes(String(item.vals.status.index)))) {
+      const gaps = doneGaps(item);
+      if (gaps.length && !(await askDone(item, gaps))) { toast('לא סומן'); return null; }
+    }
     const before = { vals: Object.assign({}, item.vals), group_id: item.group_id };
     const vals = Object.assign({}, item.vals);
     if (value === null || value === '' || (Array.isArray(value) && !value.length)) delete vals[colId]; else vals[colId] = value;
@@ -830,6 +861,22 @@
     });
     box.appendChild(add);
     body.appendChild(box);
+    const prows = subs.filter((x) => nisNum(x.vals.text_mm2tdf23) != null);
+    const deal = nisNum(it.vals.numeric_mkzb5nh7);
+    if (prows.length || deal != null) {
+      const total = prows.reduce((a, x) => a + nisNum(x.vals.text_mm2tdf23), 0);
+      const paid = prows.filter((x) => String((x.vals.status || {}).index) === '1').reduce((a, x) => a + nisNum(x.vals.text_mm2tdf23), 0);
+      const target = deal != null ? deal : total, left = target - paid;
+      const pct = target > 0 ? Math.max(0, Math.min(100, (paid / target) * 100)) : 0;
+      const ok = target > 0 && Math.abs(left) <= 0.5 && (deal == null || Math.abs(total - deal) <= 0.5);
+      const sumBox = h(`<div class="paysum${ok ? ' ok' : ''}">
+        <div class="pst"><span>שולם <b>${fmtMoney(paid)}</b>${target ? ` מתוך ${fmtMoney(target)}` : ''}</span><span class="psl">${ok ? 'הכל שולם ✓' : left > 0.5 ? `נשארו ${fmtMoney(left)}` : left < -0.5 ? `שולם ${fmtMoney(-left)} יותר מהעסקה` : ''}</span></div>
+        <div class="psb"><span style="width:${pct}%"></span></div>
+        ${deal != null && prows.length && Math.abs(total - deal) > 0.5 ? `<p class="psw">סכום השורות ${fmtMoney(total)} לא שווה לעסקה ${fmtMoney(deal)}</p>` : ''}
+        ${deal == null ? '<p class="psw">לא מולא סכום עסקה, אז ההשוואה היא לסכום השורות</p>' : ''}
+      </div>`);
+      body.appendChild(sumBox);
+    }
     body.appendChild(h('<p style="color:#62636f;font-size:13px">טיפ: לוחצים על תא כדי לערוך אותו, ולחיצה כפולה על השם משנה אותו.</p>'));
   }
 

@@ -639,3 +639,20 @@ button,a,input,select,textarea,label{touch-action:manipulation}
   .panel .tabs::-webkit-scrollbar{display:none}
   .panel .tab{white-space:nowrap;padding:10px 12px;font-size:14px;flex:1}
 }
+
+/* payment summary + done check (2026-12-14) */
+.paysum{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:10px}
+.pst{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:15px}
+.pst b{font-size:17px}
+.psl{font-weight:600;color:#a35a00}
+.paysum.ok .psl{color:#0a7a45}
+.psb{height:8px;background:var(--line2);border-radius:999px;overflow:hidden}
+.psb span{display:block;height:100%;background:#f0a030;border-radius:999px}
+.paysum.ok .psb span{background:#00a86b}
+.psw{margin:0;color:var(--danger);font-size:13px}
+.dlg{position:fixed;z-index:81;top:50%;left:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));background:#fff;border-radius:18px;padding:22px;box-shadow:0 20px 60px rgba(20,24,40,.25)}
+.dlg h2{margin:0 0 6px;font-size:19px}
+.dlg p{margin:0 0 8px;color:var(--muted)}
+.dlg ul{margin:0 0 18px;padding-right:20px;display:flex;flex-direction:column;gap:6px;color:var(--danger)}
+.dact{display:flex;gap:10px;justify-content:flex-start}
+.dact .btn{flex:1}
