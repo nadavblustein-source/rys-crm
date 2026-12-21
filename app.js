@@ -792,6 +792,13 @@
     else if (S.panelTab === 'details') renderDetails(body, it);
     else if (S.panelTab === 'subs') renderSubs(body, it);
     else renderLog(body, it);
+    // phone: call / WhatsApp / write-update stay pinned at the bottom of the card while scrolling
+    const pbar = h(`<div class="pbar">${ph ? `<a class="pba" href="${esc(telUrl(ph))}">${icon.phone}<span>חיוג</span></a><a class="pba wa" href="${esc(waUrl(ph))}" target="_blank" rel="noopener">${icon.wa}<span>וואטסאפ</span></a>` : ''}<button class="pba upd" type="button">${icon.chat}<span>עדכון</span></button></div>`);
+    pbar.querySelector('.upd').addEventListener('click', () => {
+      if (S.panelTab !== 'updates') { S.panelTab = 'updates'; renderPanel(); }
+      const ta = document.getElementById('newupd'); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); }
+    });
+    p.appendChild(pbar);
     if (!p.contains(document.activeElement)) head.querySelector('[data-act=close]').focus({ preventScroll: true });
   }
 

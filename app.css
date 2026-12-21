@@ -686,3 +686,21 @@ button,a,input,select,textarea,label{touch-action:manipulation}
   .nav .navbtn.ask:active svg{transform:scale(.94)}
 }
 @media (max-width:760px){ .installhint{bottom:calc(100px + env(safe-area-inset-bottom))} #toast{bottom:calc(150px + env(safe-area-inset-bottom))} }
+
+/* 2026-12-21: phone item card - call / WhatsApp / update pinned at the bottom */
+.pbar{display:none}
+@media (max-width:760px){
+  .panel .quick{display:none}
+  .pbar{display:flex;gap:8px;position:sticky;bottom:0;z-index:4;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:8px 14px max(8px,env(safe-area-inset-bottom))}
+  .pba{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border-radius:12px;border:0;background:#eef4fd;color:var(--primary);font:inherit;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
+  .pba svg{width:19px;height:19px}
+  .pba.wa{background:#e7f6ee;color:#1f9d55}
+  .pba.upd{background:var(--primary);color:#fff}
+  .panel .pbody{padding-bottom:20px}
+}
+@media (max-width:760px){
+  .panel{display:flex;flex-direction:column}
+  .panel>header{flex:none}
+  .panel>.pbody{flex:1 0 auto}
+  .panel>.pbar{flex:none}
+}
