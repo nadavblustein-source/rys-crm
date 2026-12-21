@@ -417,7 +417,7 @@
     S.groups.forEach((g) => {
       const gi = S.items.filter((i) => i.group_id === g.id), n = gi.length;
       const sum = gi.reduce((a, i) => a + (Number(i.vals.numeric_mkzb5nh7) || 0), 0);
-      const b = h(`<button class="stat" aria-pressed="${S.groupFilter === g.id}"><span class="t"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.title)}</span><span class="n">${n}</span>${sum ? `<span class="m">${fmtMoney(sum)}</span>` : ''}</button>`);
+      const b = h(`<button class="stat" title="${esc(g.title)}" aria-pressed="${S.groupFilter === g.id}"><span class="t"><span class="dot" style="background:${esc(g.color)}"></span><span class="tl">${esc(g.title)}</span></span><span class="n">${n}</span>${sum ? `<span class="m">${fmtMoney(sum)}</span>` : ''}</button>`);
       b.addEventListener('click', () => { S.groupFilter = S.groupFilter === g.id ? null : g.id; renderContent(); });
       el.appendChild(b);
     });
