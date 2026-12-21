@@ -673,3 +673,16 @@ button,a,input,select,textarea,label{touch-action:manipulation}
   .card .phrow{grid-area:ph;align-self:center;margin:0}
   .card .phrow .iconlink{width:36px;height:36px}
 }
+
+/* 2026-12-21: אלוהים = raised coloured button in the middle of the phone bottom bar */
+@media (max-width:760px){
+  .nav [data-view=urgent]{order:1}
+  .nav [data-view=table]{order:2}
+  .nav .navbtn.ask{order:3;color:#fff;overflow:visible}
+  .nav [data-view=profit]{order:4}
+  .nav .navbtn.more{order:5}
+  .nav .navbtn.ask svg{width:26px;height:26px;padding:13px;box-sizing:content-box;border-radius:999px;background:linear-gradient(135deg,#8b5cf6,#0b63c7);color:#fff;margin-top:-30px;box-shadow:0 6px 18px rgba(80,50,180,.45),0 0 0 5px #292f4c}
+  .nav .navbtn.ask .nl{color:#d9cbff;font-weight:700}
+  .nav .navbtn.ask:active svg{transform:scale(.94)}
+}
+@media (max-width:760px){ .installhint{bottom:calc(100px + env(safe-area-inset-bottom))} #toast{bottom:calc(150px + env(safe-area-inset-bottom))} }
